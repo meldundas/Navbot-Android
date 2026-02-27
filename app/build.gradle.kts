@@ -87,8 +87,13 @@ dependencies {
     implementation("androidx.navigation:navigation-ui-ktx:2.8.5")
     implementation("com.github.Ficat:EasyBle:v3.0.1")
     implementation("com.google.code.gson:gson:2.10.1")
-    implementation ("com.github.getActivity:XXPermissions:21.3")
+    implementation ("com.github.getActivity:XXPermissions:26.5")
+    implementation("org.jetbrains.kotlin:kotlin-parcelize-runtime:1.9.0")
+    implementation("io.coil-kt:coil-compose:2.4.0")
+    implementation("io.coil-kt:coil-gif:2.4.0")
+    implementation("org.greenrobot:eventbus:3.2.0")
 
-//    implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.6.0")
-
+    implementation("androidx.lifecycle:lifecycle-viewmodel-ktx")
+    implementation("androidx.lifecycle:lifecycle-viewmodel-compose")
+    implementation("androidx.lifecycle:lifecycle-livedata-ktx")
 }

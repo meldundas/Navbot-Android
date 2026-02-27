@@ -29,14 +29,8 @@ class CrashHandler private constructor() : Thread.UncaughtExceptionHandler {
 
     override fun uncaughtException(thread: Thread, ex: Throwable) {
         val crashInfo = collectCrashInfo(ex)
-
         saveCrashLog(crashInfo)
-
-//        uploadCrashLog(crashInfo)
-
-        defaultHandler?.uncaughtException(thread, ex)
-
-//        android.os.Process.killProcess(android.os.Process.myPid())
+//        defaultHandler?.uncaughtException(thread, ex)
     }
 
     private fun collectCrashInfo(ex: Throwable): String {

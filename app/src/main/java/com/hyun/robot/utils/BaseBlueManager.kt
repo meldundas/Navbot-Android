@@ -169,56 +169,6 @@ class BaseBlueManager(context: Context) {
         pairedDevices.addAll(combinedDevices)
     }
 
-    @SuppressLint("MissingPermission")
-    fun sendTestDataToDevice(device: BluetoothDevice, dataToSend: ByteArray) {
-        connectingDevice = device
-        CoroutineScope(Dispatchers.IO).launch {
-            var socket: BluetoothSocket? = null
-            try {
-                // 1. Verify Bluetooth adapter status
-                val adapter = BluetoothAdapter.getDefaultAdapter()
-                if (adapter?.isEnabled != true) {
-                    showToast("Bluetooth is not enabled")
-                    return@launch
-                }
-
-                // 2. Stop discovery to improve connection stability
-                adapter.cancelDiscovery()
-
-                // 3. Handle device pairing
-                if (!ensureDeviceBonded(device)) {
-                    showToast("Pairing failed")
-                    return@launch
-                }
-
-                // 4. Establish Bluetooth connection
-                socket = createBluetoothSocket(device).apply {
-                    withTimeoutOrNull(5000) {
-                        connect()
-                    } ?: throw IOException("Connection timeout")
-                }
-
-                // 5. Send data through established connection
-                sendDataThroughSocket(socket!!, dataToSend)
-
-                // 6. Wait for response
-                receiveResponse(socket!!)
-
-            } catch (e: SecurityException) {
-                showToast("Permission error: ${e.message}")
-            } catch (e: IOException) {
-                handleSocketError(e, socket, "Connection failed: ${e.message}")
-            } catch (e: Exception) {
-                showToast("Error: ${e.javaClass.simpleName}")
-            } finally {
-                closeSocketSafely(socket)
-                withContext(Dispatchers.Main) {
-                    connectingDevice = null
-                }
-            }
-        }
-    }
-
     /**
      * Ensures device is bonded/pairing complete
      * Returns true if already bonded or pairing successful

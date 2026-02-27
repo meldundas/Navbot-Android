@@ -4,6 +4,12 @@
     <string name="title_activity_add_device">AddDeviceActivity</string>
     <string name="title_activity_device_detail">DeviceDetailActivity</string>
     <string name="title_activity_device_setting">DeviceSettingActivity</string>
-
-
+    <string name="servo_has_been_auto">The servo has been automatically powered off, and the robot\'s legs have dropped down. After confirmation, click Next.</string>
+    <string name="please_place_the_robot">Please place the robot on the calibration block as shown in the illustration, ensuring that both legs are at the same height. After confirmation, click Next.</string>
+    <string name="during_the_automatic_calibration">During the automatic calibration process, the servo will automatically power off and on. Please click the Start button and follow the step-by-step instructions to proceed.</string>
+    <string name="servo_motor_calibration">Servo Motor Calibration</string>
+    <string name="cancel">Cancel</string>
+    <string name="start_calibration">Start Calibration</string>
+    <string name="cloud_token">Cloud Token</string>
+    <string name="openai_token">OpenAI Token</string>
 </resources>

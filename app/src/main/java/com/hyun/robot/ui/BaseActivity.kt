@@ -9,18 +9,19 @@ import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.net.wifi.ScanResult
 import android.net.wifi.WifiManager
+import android.os.Build
 import android.os.Bundle
+import android.os.PersistableBundle
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.core.animateFloatAsState
+import androidx.annotation.RequiresApi
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectDragGestures
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -33,20 +34,20 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -58,39 +59,72 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.paint
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.imageResource
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
 import androidx.core.content.ContextCompat
-import androidx.lifecycle.ViewModel
-import com.hjq.permissions.OnPermissionCallback
-import com.hjq.permissions.Permission
 import com.hjq.permissions.XXPermissions
+import com.hjq.permissions.permission.PermissionLists
+import com.hyun.robot.MyApplication
 import com.hyun.robot.R
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlin.math.abs
 
 open class BaseActivity : ComponentActivity(){
 
+    fun checkPermission(){
+        val content = this
 
+        XXPermissions.with(this)
+            .permission(PermissionLists.getBluetoothScanPermission())
+            .permission(PermissionLists.getBluetoothConnectPermission())
+            .permission(PermissionLists.getAccessFineLocationPermission())
+            .permission(PermissionLists.getBluetoothAdvertisePermission())
+
+            .request { grantedList, deniedList ->
+                run {
+                    if (grantedList.size > 0) {
+                        MyApplication.hasPermissions = true
+                    } else if (deniedList.size > 0) {
+                        MyApplication.hasPermissions = false
+                        XXPermissions.startPermissionActivity(content, deniedList)
+                    }
+                }
+            }
+
+
+    }
+
+    fun showToast(context: Context, message: String) {
+        Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+    }
+
+    @RequiresApi(Build.VERSION_CODES.P)
+    override fun onCreate(savedInstanceState: Bundle?, persistentState: PersistableBundle?) {
+        super.onCreate(savedInstanceState, persistentState)
+    }
+
+    //load screen
     @Composable
     fun LoadingScreen(onTimeout: () -> Unit) {
         Box(
@@ -115,10 +149,13 @@ open class BaseActivity : ComponentActivity(){
         return context.resources.getString(resId)
     }
 
+    //connecting screen
     @Composable
     fun LoadingConnectingScreen(
         isConnecting: Boolean,
         loadingText :String,
+        color:Color = Color.Black,
+        background:Color = Color.Transparent,
         onTimeout: () -> Unit
     ) {
         var dotCount by remember { mutableStateOf(1) }
@@ -128,7 +165,7 @@ open class BaseActivity : ComponentActivity(){
                 .fillMaxWidth()
                 .fillMaxHeight()
                 .clickable { }
-                .background(Color.Transparent),
+                .background(background),
             contentAlignment = Alignment.Center
         ) {
             if (isConnecting) {
@@ -138,21 +175,21 @@ open class BaseActivity : ComponentActivity(){
                     modifier = Modifier.background(Color.Transparent)
                 ) {
                     CircularProgressIndicator(
-                        color = Color.Black,
+                        color = color,
                         modifier = Modifier.size(16.dp)
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
                         text = loadingText,
                         fontSize = 16.sp,
-                        color = Color.Black,
+                        color = color,
                         style = MaterialTheme.typography.titleLarge
                     )
                     Spacer(modifier = Modifier.width(4.dp))
                     repeat(dotCount) {
                         Text(
                             text = ".",
-                            color = Color.Black,
+                            color = color,
                             style = MaterialTheme.typography.titleLarge
                         )
                     }
@@ -163,30 +200,78 @@ open class BaseActivity : ComponentActivity(){
                     delay(500)
                     dotCount = if (dotCount < 3) dotCount + 1 else 1
                 }
+                delay(5000)
+                onTimeout()
             }
-
         }
     }
 
-    class KalmanFilterProcessor {
-        private var lastEstimate = Offset.Zero
-        private var errorCovariance = Offset(1f, 1f)
+    @Composable
+    fun LoadingAlertConnectingDialog(
+        isConnecting: Boolean,
+        loadingText: String,
+        color: Color = Color.Black,
+        background: Color = Color.White,
+        onTimeout: () -> Unit,
+        onDismiss: () -> Unit = {}
+    ) {
+        var dotCount by remember { mutableStateOf(1) }
 
-        fun process(measurement: Offset): Offset {
-            val predictedEstimate = lastEstimate
-            val predictedErrorX = errorCovariance.x + 0.1f
-            val predictedErrorY = errorCovariance.y + 0.1f
-            val kalmanGainX = predictedErrorX / (predictedErrorX + 0.5f)
-            val kalmanGainY = predictedErrorY / (predictedErrorY + 0.5f)
-            val delta = measurement - predictedEstimate
-            val newEstimateX = predictedEstimate.x + kalmanGainX * delta.x
-            val newEstimateY = predictedEstimate.y + kalmanGainY * delta.y
-            lastEstimate = Offset(newEstimateX, newEstimateY)
-            val newErrorCovarianceX = (1f - kalmanGainX) * predictedErrorX
-            val newErrorCovarianceY = (1f - kalmanGainY) * predictedErrorY
-            errorCovariance = Offset(newErrorCovarianceX, newErrorCovarianceY)
+        if (isConnecting) {
+            Dialog(
+                onDismissRequest = { onDismiss() }
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = background,
+                    tonalElevation = 8.dp,
+                    modifier = Modifier
+                        .wrapContentSize()
+                        .padding(16.dp)
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center,
+                        modifier = Modifier.padding(20.dp)
+                    ) {
+                        CircularProgressIndicator(
+                            color = color,
+                            modifier = Modifier.size(20.dp),
+                            strokeWidth = 2.dp
+                        )
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Text(
+                            text = loadingText,
+                            fontSize = 16.sp,
+                            color = color,
+                            style = MaterialTheme.typography.titleMedium
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        repeat(dotCount) {
+                            Text(
+                                text = ".",
+                                color = color,
+                                style = MaterialTheme.typography.titleMedium
+                            )
+                        }
+                    }
+                }
+            }
 
-            return lastEstimate
+            LaunchedEffect(isConnecting) {
+                if (isConnecting) {
+                    val startTime = System.currentTimeMillis()
+                    while (isConnecting) {
+                        delay(20000)
+                        dotCount = if (dotCount < 3) dotCount + 1 else 1
+
+                        if (System.currentTimeMillis() - startTime > 5000) {
+                            onTimeout()
+                            break
+                        }
+                    }
+                }
+            }
         }
     }
 
@@ -198,28 +283,7 @@ open class BaseActivity : ComponentActivity(){
         finish()
     }
 
-    fun Offset.applyDeadZone(threshold: Float = 2f): Offset {
-        val distance = getDistance()
-        return when {
-            distance < threshold -> Offset.Zero
-            distance < threshold * 2 -> this * 0.5f
-            else -> this
-        }
-    }
-
-    class JoystickFilter(private val alpha: Float = 0.3f) {
-        private var filteredX = 0f
-        private var filteredY = 0f
-
-        fun filter(input: Offset): Offset {
-            filteredX = alpha * input.x + (1 - alpha) * filteredX
-            filteredY = alpha * input.y + (1 - alpha) * filteredY
-            return Offset(filteredX, filteredY)
-        }
-    }
-
-  // wifi
-    @OptIn(ExperimentalMaterial3Api::class)
+   // wifi
     @SuppressLint("LaunchDuringComposition")
     @Composable
     fun WifiListDialog(
@@ -233,11 +297,12 @@ open class BaseActivity : ComponentActivity(){
         var showWifiDisabledWarning by remember { mutableStateOf(false) }
         var showPermissionWarning by remember { mutableStateOf(false) }
         val wifiManager = remember { context.getSystemService(WIFI_SERVICE) as WifiManager }
-        var showPasswordAlert by remember { mutableStateOf(false) }
+        var showPasswordAlert by remember { mutableStateOf(true) }
         var wifiPassword by remember { mutableStateOf("") }
         val wifiSsid by remember { mutableStateOf("") }
         val scope = rememberCoroutineScope()
         var lastScanTime by remember { mutableStateOf(0L) }
+
         fun canScanWifi(): Boolean {
             return (ContextCompat.checkSelfPermission(
                 context,
@@ -265,7 +330,6 @@ open class BaseActivity : ComponentActivity(){
                 }
                 return
             }
-
             scope.launch(Dispatchers.IO) {
                 try {
                     withContext(Dispatchers.Main) { isLoading = true }
@@ -325,29 +389,24 @@ open class BaseActivity : ComponentActivity(){
         LaunchedEffect(Unit) {
             startWifiScan()
         }
+       XXPermissions.with(this)
+           .permission(PermissionLists.getNearbyWifiDevicesPermission())
+           .request { grantedList, deniedList ->
+               run {
+                   if (grantedList.size > 0) {
+                       showWifiDisabledWarning = false
 
-        XXPermissions.with(context)
-            .permission(Permission.ACCESS_FINE_LOCATION)
-            .permission(Permission.ACCESS_COARSE_LOCATION)
-            .permission(Permission.NEARBY_WIFI_DEVICES)
-            .request(object : OnPermissionCallback {
-                override fun onGranted(permissions: MutableList<String>, allGranted: Boolean) {
-                    if (!allGranted) {
-                        showWifiDisabledWarning = false
-                        return
-                    }
-                }
+                   } else if (deniedList.size > 0) {
+                       showWifiDisabledWarning = true
+                       XXPermissions.startPermissionActivity(context, deniedList)
+                   }
+               }
+           }
 
-                override fun onDenied(permissions: MutableList<String>, doNotAskAgain: Boolean) {
-                    if (doNotAskAgain) {
-                        showWifiDisabledWarning = true
-                        XXPermissions.startPermissionActivity(context, permissions)
-                    }
-                }
-            })
 
         if (showPasswordAlert) {
             AlertDialog(
+                containerColor = Color.LightGray,
                 onDismissRequest = onDismiss,
                 title = { Text(wifiSsid) },
                 text = {
@@ -378,7 +437,7 @@ open class BaseActivity : ComponentActivity(){
                 confirmButton = {
                     Button(
                         onClick = {
-                            showPasswordAlert
+                            showPasswordAlert = true
                         },
                     ) {
                         Text(
@@ -430,7 +489,7 @@ open class BaseActivity : ComponentActivity(){
                                         context = context,
                                         result = result,
                                         onClick = {
-                                            onConnectWifiToBlue(result)
+                                            onConnect(result)
                                         }
                                     )
                                 }
@@ -452,25 +511,61 @@ open class BaseActivity : ComponentActivity(){
                             showPermissionWarning = true
                         }
                     },
-                    enabled = wifiManager.isWifiEnabled
+                    shape = RoundedCornerShape(12.dp),
+                     modifier = Modifier.height(48.dp)
+                        .width(130.dp)
+                        .padding(end = 16.dp)
+                    ,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Color(0xFF007AFF),
+                        contentColor = Color.White
+                    ),
+                    elevation = ButtonDefaults.buttonElevation(
+                        defaultElevation = 0.dp,
+                        pressedElevation = 2.dp
+                    )
                 ) {
                     Text(
-                        "Scan", fontSize = 14.sp,
+                        "Scan",
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Medium,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth()
                     )
                 }
             },
             dismissButton = {
-                Button(onClick = onDismiss) {
-                    Text("Close", fontSize = 14.sp)
+                Button(
+                    onClick = onDismiss,
+                    modifier = Modifier
+                        .width(130.dp)
+                        .height(48.dp)
+                        .padding(start = 16.dp)
+                    ,
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Color.White,
+                        contentColor = Color.Black
+                    ),
+                    border = BorderStroke(1.dp, Color(0x80949799)),
+                    elevation = ButtonDefaults.buttonElevation(
+                        defaultElevation = 0.dp,
+                        pressedElevation = 1.dp
+                    )
+                ) {
+                    Text(
+                        text = "Close",
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Medium,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth()
+                    )
                 }
             },
-            modifier = modifier
         )
     }
 
-    fun onConnectWifiToBlue(result: ScanResult) {
-    }
-
+    //scan wifi
     private fun startWifiScan(
         wifiManager: WifiManager,
         scope: CoroutineScope,
@@ -501,9 +596,15 @@ open class BaseActivity : ComponentActivity(){
         }
     }
 
-    fun getConnectedWifiBssid(context: Context): String? {
+    private fun getConnectedWifiBssid(context: Context): String? {
         val wifiManager = context.getSystemService(WIFI_SERVICE) as WifiManager
         return wifiManager.connectionInfo?.bssid?.takeIf { it != "02:00:00:00:00:00" }
+    }
+
+    fun getConnectedWifiSsid(context: Context): String? {
+        val wifiManager = context.getSystemService(WIFI_SERVICE) as WifiManager
+        val rawSsid = wifiManager.connectionInfo?.ssid ?: ""
+        return rawSsid.removeSurrounding("\"")
     }
 
     @Composable
@@ -539,12 +640,13 @@ open class BaseActivity : ComponentActivity(){
         ) {
             Row(
                 modifier = Modifier
+                    .background(Color.White)
                     .fillMaxWidth()
                     .padding(16.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Icon(
+                    Image(
                         painter = when (signalStrength) {
                             4 -> painterResource(R.drawable.wifi_4)
                             3 -> painterResource(R.drawable.wifi_3)
@@ -552,18 +654,7 @@ open class BaseActivity : ComponentActivity(){
                             else -> painterResource(R.drawable.wifi_1)
                         },
                         contentDescription = null,
-                        modifier = Modifier.size(24.dp),
-                        tint = when (signalStrength) {
-                            4 -> Color.Green
-                            3 -> Color(0xFF4CAF50)
-                            2 -> Color(0xFFFFC107)
-                            else -> Color.Red
-                        }
-                    )
-                    Text(
-                        text = "${abs(result.level)}dBm",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        modifier = Modifier.size(34.dp),
                     )
                 }
 
@@ -573,21 +664,19 @@ open class BaseActivity : ComponentActivity(){
                     Text(
                         text = result.SSID ?: "Hide Wifi",
                         style = MaterialTheme.typography.bodyLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = Color(0xFF0068BB),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
                     Spacer(modifier = Modifier.height(4.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            text = securityType,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
                         Spacer(modifier = Modifier.width(8.dp))
                         if (result.BSSID == getConnectedWifiBssid(context)) {
                             Text(
+                                fontWeight = FontWeight.Bold,
                                 text = "Connected",
-                                color = MaterialTheme.colorScheme.primary,
+                                color = Color.Gray,
                                 style = MaterialTheme.typography.labelSmall
                             )
                         }
@@ -596,6 +685,86 @@ open class BaseActivity : ComponentActivity(){
             }
         }
     }
+}
 
+@Composable
+fun BatteryIndicator(
+    level: Int, // 0-100
+    modifier: Modifier = Modifier,
+    charge: Boolean = false
+) {
+    val image = ImageBitmap.imageResource(R.drawable.ic_not_connect)
+    Box(modifier = modifier) {
+        val canvasColor = when {
+            level == 0 -> Color(0xffcdcdcd)
+            level < 20 -> Color(0x80FF3B30)
+//            level < 50 -> Color.Yellow
+            else -> Color(0x8034C759)
+        }
 
+        //Battery frame
+        Image(
+            painter = painterResource(R.drawable.ic_battery),
+            contentDescription = "",
+            modifier = Modifier.fillMaxSize(),
+            colorFilter = ColorFilter.tint(canvasColor)
+        )
+
+        //Battery filling strip
+        Canvas(
+            modifier = Modifier
+                .matchParentSize()
+                .alpha(0.4f)
+                .padding(start = 2.dp, end = 2.dp, top = 10.dp, bottom = 10.dp)
+        ) {
+            val fillWidth = size.width * (level / 100f) * 0.8f
+            drawRect(
+                color = canvasColor,
+                size = Size(fillWidth, size.height * 0.7f),
+                topLeft = Offset(size.width * 0.05f, size.height * 0.15f)
+            )
+        }
+
+        // If the battery level is 0, a fork will be displayed
+        if (level == 0) {
+            Canvas(
+                modifier = Modifier
+                    .matchParentSize()
+                    .padding(start = 11.dp, end = 11.dp, top = 12.dp, bottom = 12.dp)
+            ) {
+
+//                val strokeWidth = 2.dp.toPx()
+//                drawLine(
+//                    color = Color.Red,
+//                    start = Offset(0f, 0f),
+//                    end = Offset(size.width, size.height),
+//                    strokeWidth = strokeWidth
+//                )
+//                drawLine(
+//                    color = Color.Red,
+//                    start = Offset(size.width, 0f),
+//                    end = Offset(0f, size.height),
+//                    strokeWidth = strokeWidth
+//                )
+                drawImage(image = image, topLeft = Offset(size.width / 2 - image.width/ 2, size.height / 2 - image.height / 2))
+            }
+        }
+
+        // ⚡ If charging, display lightning icon
+        if (charge) {
+            Image(
+                painter = painterResource(R.drawable.ic_charging),
+                colorFilter = ColorFilter.tint(
+                    when {
+                        level < 20 -> Color.Yellow
+                        level < 50 -> Color.White
+                    else -> Color.White
+                }),
+                contentDescription = "Charging",
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(12.dp) // Control the size/position of the lightning icon, adjustable
+            )
+        }
+    }
 }

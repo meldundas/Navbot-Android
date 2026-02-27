@@ -6,9 +6,17 @@ import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.bluetooth.BluetoothAdapter
+import android.bluetooth.BluetoothDevice
+import android.bluetooth.BluetoothManager
+import android.content.BroadcastReceiver
+import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import android.util.Log
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -32,29 +40,49 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.ficat.easyble.BleDevice
 import com.ficat.easyble.gatt.callback.BleConnectCallback
 import com.ficat.easyble.scan.BleScanCallback
+import com.hjq.permissions.OnPermissionCallback
+import com.hjq.permissions.XXPermissions
+import com.hyun.robot.MyApplication
 import com.hyun.robot.MyApplication.Companion.bleManager
+import com.hyun.robot.MyApplication.Companion.deviceInfo
 import com.hyun.robot.R
+import com.hyun.robot.utils.BaseBlueManager
 import com.hyun.robot.utils.BleManagerDevice
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-
+import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
+import java.io.IOException
+import java.net.SocketTimeoutException
 @OptIn(ExperimentalMaterial3Api::class)
 @SuppressLint("UnusedMaterial3ScaffoldPaddingParameter")
 @Composable
-@Preview(
-    showBackground = true, showSystemUi = true,
-    device = "spec:parent=pixel_5,orientation=landscape"
-)
+@Preview(showBackground = true, showSystemUi = true, device = "spec:parent=pixel_5,orientation=landscape")
 fun AddDeviceScreen(activity: AddDeviceActivity) {
+    val deviceViewModel: DeviceViewModel = viewModel()
+    val disconnectEvent by deviceViewModel.disconnectEvent.collectAsState()
     var isScanning by remember { mutableStateOf(false) }
     var showEnableBtDialog by remember { mutableStateOf(false) }
-    var hasPermissions by remember { mutableStateOf(false) }
+    var hasPermissions by remember { mutableStateOf(MyApplication.hasPermissions) }
     var isAddDeviceScreenVisible by remember { mutableStateOf(false) }
+    var isConnecting by remember { mutableStateOf(false) }
+    var isFirst  by remember { mutableStateOf(true) }
+    var showLoading by remember { mutableStateOf(false) }
+    var showRetry by remember { mutableStateOf(false) }
+    var isPair by remember { mutableStateOf(false) }
+    var currentDevice by remember {  mutableStateOf<BleManagerDevice.BluetoothManagerDevice?>(null) }
+    if(!disconnectEvent.isNullOrEmpty()){
+        deviceViewModel.clearDisconnectEvent()
+        showRetry = true
+    }
 
     fun showToast(message: String) {
         CoroutineScope(Dispatchers.IO).launch {
@@ -63,106 +91,254 @@ fun AddDeviceScreen(activity: AddDeviceActivity) {
             }
         }
     }
-
+    val bluetoothManager = activity.getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager
+    when (val bluetoothAdapter = bluetoothManager.adapter) {
+        null -> {}
+        else -> {
+            val isEnabled = bluetoothAdapter.isEnabled
+            if (!isEnabled) {
+                val enableBtIntent = Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE)
+                activity.startActivityForResult(
+                    enableBtIntent,
+                    BaseBlueManager.REQUEST_ENABLE_BT
+                )
+            }
+        }
+    }
     fun scanBtnBleAction() {
         if (hasPermissions) {
-            isScanning = !isScanning
-            if (isScanning) bleManager.startDiscovery(object :
-                BleScanCallback {
-                override fun onLeScan(
-                    bleDevice: BleDevice?,
-                    rssi: Int,
-                    scanRecord: ByteArray?
-                ) {
-                    var deiceFilterName = activity.getStringResource(
-                        activity,
-                        R.string.deice_filter_name
-                    )
-                    if (bleDevice != null && bleDevice.name.indexOf(
-                            deiceFilterName
-                        ) != -1
+            if (isScanning == false) {
+                isScanning = true
+                bleManager.startDiscovery(object :
+                    BleScanCallback {
+                    override fun onLeScan(
+                        bleDevice: BleDevice?,
+                        rssi: Int,
+                        scanRecord: ByteArray?
                     ) {
-                        val bmDevice =
-                            BleManagerDevice.BluetoothManagerDevice()
-                        bmDevice.name = bleDevice.name
-                        bmDevice.address = bleDevice.bluetoothDevice.address
-                        bmDevice.connState = bleDevice.connectionState
+                        var deiceFilterName = activity.getStringResource(
+                            activity,
+                            R.string.deice_filter_name
+                        )
+                        if (bleDevice != null && bleDevice.name.indexOf(
+                                deiceFilterName
+                            ) != -1
+                        ) {
+                            val bmDevice =
+                                BleManagerDevice.BluetoothManagerDevice()
+                            bmDevice.name = bleDevice.name
+                            bmDevice.address = bleDevice.bluetoothDevice.address
+                            bmDevice.connState = bleDevice.connectionState
 
-                        if (bleManager.foundDevices.size == 0) {
-                            var haveDevice = false
-                            for (bluetoothManagerDevice in bleManager.persistedDevices) {
-                                if (bmDevice.address.toString() == bluetoothManagerDevice.address.toString()) {
-                                    haveDevice = true
+                            if (bleManager.foundDevices.size == 0) {
+                                var haveDevice = false
+                                for (bluetoothManagerDevice in bleManager.persistedDevices) {
+                                    if (bmDevice.address.toString() == bluetoothManagerDevice.address.toString()) {
+                                        haveDevice = true
+                                    }
                                 }
-                            }
-                            if (!haveDevice && bleDevice.name.indexOf(
-                                    deiceFilterName
-                                ) != -1
-                            ) {
-                                bleManager.foundDevices.add(bmDevice)
-                            }
-                        } else {
-                            var haveDevice = false
-                            for (bluetoothManagerDevice in bleManager.foundDevices) {
-                                if (bmDevice.address.toString() == bluetoothManagerDevice.address.toString()) {
-                                    haveDevice = true
+                                if (!haveDevice && bleDevice.name.indexOf(
+                                        deiceFilterName
+                                    ) != -1
+                                ) {
+                                    bleManager.foundDevices.add(bmDevice)
                                 }
-                            }
+                            } else {
+                                var haveDevice = false
+                                for (bluetoothManagerDevice in bleManager.foundDevices) {
+                                    if (bmDevice.address.toString() == bluetoothManagerDevice.address.toString()) {
+                                        haveDevice = true
+                                    }
+                                }
 
-                            for (bluetoothManagerDevice in bleManager.pairedDevices) {
-                                if (bmDevice.address.toString() == bluetoothManagerDevice.address.toString()) {
-                                    haveDevice = true
+                                for (bluetoothManagerDevice in bleManager.pairedDevices) {
+                                    if (bmDevice.address.toString() == bluetoothManagerDevice.address.toString()) {
+                                        haveDevice = true
+                                    }
                                 }
-                            }
 
-                            for (bluetoothManagerDevice in bleManager.persistedDevices) {
-                                if (bmDevice.address.toString() == bluetoothManagerDevice.address.toString()) {
-                                    haveDevice = true
+                                for (bluetoothManagerDevice in bleManager.persistedDevices) {
+                                    if (bmDevice.address.toString() == bluetoothManagerDevice.address.toString()) {
+                                        haveDevice = true
+                                    }
                                 }
-                            }
 
-                            if (!haveDevice && bleDevice.name.indexOf(
-                                    deiceFilterName
-                                ) != -1
-                            ) {
-                                bleManager.foundDevices.add(bmDevice)
+                                if (!haveDevice && bleDevice.name.indexOf(
+                                        deiceFilterName
+                                    ) != -1
+                                ) {
+                                    bleManager.foundDevices.add(bmDevice)
+                                }
                             }
                         }
                     }
-                }
 
-                override fun onStart(
-                    startScanSuccess: Boolean,
-                    info: String?
-                ) {
-                    isScanning = true
-                    bleManager.foundDevices.clear()
-                }
+                    override fun onStart(
+                        startScanSuccess: Boolean,
+                        info: String?
+                    ) {
+                        bleManager.foundDevices.clear()
+                    }
 
-                override fun onFinish() {
-                    isScanning = false
-                }
-            })
-            else bleManager.stopDiscovery()
+                    override fun onFinish() {
+                        isScanning = false
+                    }
+                })
+            }else {
+                isScanning = false
+                bleManager.stopDiscovery()
+            }
         } else {
             showEnableBtDialog = true
         }
     }
 
-    PermissionHandler(
-        onPermissionsGranted = {
-            hasPermissions = true
+    fun connectToDevice(device:BleManagerDevice.BluetoothManagerDevice){
+        Handler(Looper.getMainLooper()).postDelayed({
+            device.address?.let {
+                MyApplication.bluetoothService?.toConnectDeviceForAddress(
+                    it,
+                    object : BleConnectCallback {
+                        override fun onFailure(
+                            failureCode: Int,
+                            info: String?,
+                            device: BleDevice?
+                        ) {
+                            info?.let { it1 ->
+                                {
+                                    showRetry = true
+                                    showLoading = false
+                                    showToast(it1)
+                                }
+                            }
+                        }
+
+                        override fun onStart(
+                            startSuccess: Boolean,
+                            info: String?,
+                            device: BleDevice?
+                        ) {
+                        }
+
+                        override fun onConnected(device: BleDevice?) {
+                            bleManager.mCurrentDevice = device
+                            getDeviceInfo(onResponse = {
+                                if (device != null) {
+                                    bleManager.updateDeviceName(
+                                        device.address,
+                                        MyApplication.deviceInfo!!.name
+                                    )
+                                }
+                                MyApplication
+                                showLoading = false
+                                isAddDeviceScreenVisible = true
+                                showToast("Connect Successful")
+
+                            })
+                        }
+
+                        override fun onDisconnected(
+                            info: String?,
+                            status: Int,
+                            device: BleDevice?
+                        ) {
+                            showLoading = false
+                        }
+                    })
+            }
+        }, 300)
+    }
+
+    fun pairDevice(device: BluetoothDevice?) {
+        device?.let {
+            if (it.bondState == BluetoothDevice.BOND_NONE) {
+                try {
+                    val method = it.javaClass.getMethod("createBond")
+                    method.invoke(it)
+                } catch (e: Exception) {
+                    e.printStackTrace()
+                }
+            }
+        }
+    }
+
+
+    val context = LocalContext.current
+
+    val bondReceiver = remember {
+        object : BroadcastReceiver() {
+            override fun onReceive(context: Context?, intent: Intent?) {
+                if (intent?.action == BluetoothDevice.ACTION_BOND_STATE_CHANGED) {
+                    val device =
+                        intent.getParcelableExtra<BluetoothDevice>(BluetoothDevice.EXTRA_DEVICE)
+                    val bondState =
+                        intent.getIntExtra(BluetoothDevice.EXTRA_BOND_STATE, BluetoothDevice.ERROR)
+
+                    when (bondState) {
+                        BluetoothDevice.BOND_BONDING -> {Log.d("BLE", "pair...: ${device?.address}")}
+                        BluetoothDevice.BOND_BONDED -> {
+                            showRetry = false
+                            isPair = true
+                            isConnecting = true
+                            isScanning = false
+                            connectToDevice(currentDevice!!)
+                            Log.d("BLE", "pair success: ${device?.address}")}
+                        BluetoothDevice.BOND_NONE ->{
+                            isPair = false
+                            isConnecting = false
+                            showRetry = true
+                            Log.d("BLE", "pair failed: ${device?.address}")}
+                    }
+                }
+            }
+        }
+    }
+
+    DisposableEffect(context) {
+        val filter = IntentFilter(BluetoothDevice.ACTION_BOND_STATE_CHANGED)
+        context.registerReceiver(bondReceiver, filter)
+        onDispose {
+            context.unregisterReceiver(bondReceiver)
+        }
+    }
+
+    fun isPaired(device: BluetoothDevice?): Boolean {
+        return device?.bondState == BluetoothDevice.BOND_BONDED
+    }
+
+    fun connectDevice(device:BleManagerDevice.BluetoothManagerDevice){
+        showLoading = true
+        if(!isConnecting) {
+            val bluetoothAdapter: BluetoothAdapter? = BluetoothAdapter.getDefaultAdapter()
+            val bDevice: BluetoothDevice? = bluetoothAdapter?.getRemoteDevice(device.address)
+            if (!isPaired(bDevice)) {
+                isPair = false
+                pairDevice(bDevice)
+            } else {
+                isPair = true
+                isConnecting = true
+                isScanning = false
+                if (bluetoothManager.adapter.isEnabled) {
+                    connectToDevice(device)
+                }
+            }
+        }
+    }
+
+    if(!MyApplication.hasPermissions) {
+        activity.checkPermission()
+    }else {
+        if(isFirst) {
+            isFirst = false
             scanBtnBleAction()
-        },
-        onPermissionsDenied = { },
-        activity
-    )
+        }
+    }
 
     Scaffold(
         topBar = {
             TopAppBar(title = {
                 Text(
-                    "Add Robot", fontWeight = FontWeight.SemiBold,
+                    "Scanning Robot", fontWeight = FontWeight.SemiBold,
                     textAlign = TextAlign.Left,
                     fontSize = 24.sp,
                 )
@@ -186,62 +362,31 @@ fun AddDeviceScreen(activity: AddDeviceActivity) {
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    "Devices  (${bleManager.foundDevices.size})",
+                    "Devices (${bleManager.foundDevices.size})",
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.padding(start = 18.dp)
                 )
                 Spacer(Modifier.weight(1f))
+
                 Button(
-                    onClick = { scanBtnBleAction() }
+                    onClick = {
+                        scanBtnBleAction()
+                    },
+                  //  enabled = isButtonEnabled
                 ) {
                     Text(if (isScanning) "Stop Scanning" else "Start Scanning")
                 }
             }
             LazyColumn {
                 items(bleManager.foundDevices) { device ->
-                    var isLoadingView = false
-                    if (bleManager.connectingDevice != null) {
-                        isLoadingView = bleManager.connectingDevice!!.address == device.address
-                    }
                     DeviceItem(
                         device = device,
-                        isLoading = isLoadingView,
+                        isLoading = false,
                         haveClose = false
                     ) {
-                        device.address?.let {
-                            bleManager.connectDevice(it, object : BleConnectCallback {
-                                override fun onFailure(
-                                    failureCode: Int,
-                                    info: String?,
-                                    device: BleDevice?
-                                ) {
-                                    info?.let { it1 -> showToast(it1) }
-                                }
-
-                                override fun onStart(
-                                    startSuccess: Boolean,
-                                    info: String?,
-                                    device: BleDevice?
-                                ) {
-                                }
-
-                                override fun onConnected(device: BleDevice?) {
-                                    isAddDeviceScreenVisible = true
-                                    bleManager.connectDev = device
-                                    showToast("Device Connected")
-                                }
-
-                                override fun onDisconnected(
-                                    info: String?,
-                                    status: Int,
-                                    device: BleDevice?
-                                ) {
-                                    showToast("Device disConnected")
-                                }
-                            })
-                            isLoadingView = false
-                        }
+                        currentDevice = device
+                        connectDevice(device)
                     }
                 }
             }
@@ -254,10 +399,30 @@ fun AddDeviceScreen(activity: AddDeviceActivity) {
                 }
             }
         }
-
+        if(showLoading){
+            activity.LoadingAlertConnectingDialog(isConnecting = showLoading,
+                loadingText = "Connecting",
+                background = Color(0x34FFFBFB),
+                color = Color(0xFF070707),
+                onTimeout = {
+                    showLoading = false
+                    showRetry = true
+                })
+        }
+        if(showRetry){
+            ShowReTryModal(onDismiss = {
+                if (it) {
+                    if(currentDevice!=null){
+                        currentDevice?.let { it1 -> connectDevice(it1) }
+                    }
+                }
+            })
+        }
         if (isAddDeviceScreenVisible) {
             activity.BackToHome()
         }
+
+
     }
 }
 
@@ -267,14 +432,14 @@ fun DeviceItem(
     device: BleManagerDevice.BluetoothManagerDevice,
     isLoading: Boolean = false,
     haveClose: Boolean = false,
-    onClick: () -> Unit
+    onClickEvent: () -> Unit
 ) {
     Card(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(
                 enabled = !isLoading,
-                onClick = onClick
+                onClick = onClickEvent
             )
             .padding(vertical = 4.dp),
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
@@ -285,7 +450,7 @@ fun DeviceItem(
                 .fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            BluetoothIcon()
+//            BluetoothIcon()
             DeviceInfo(device)
             if (haveClose) {
                 BluetoothDeleteIcon(device)
@@ -294,7 +459,6 @@ fun DeviceItem(
         }
     }
 }
-
 
 @Composable
 private fun BluetoothDeleteIcon(device: BleManagerDevice.BluetoothManagerDevice) {
@@ -327,7 +491,6 @@ private fun BluetoothDeleteIcon(device: BleManagerDevice.BluetoothManagerDevice)
     }
 }
 
-
 @Composable
 private fun BluetoothIcon() {
     Icon(
@@ -352,124 +515,6 @@ private fun DeviceInfo(device: BleManagerDevice.BluetoothManagerDevice) {
                 style = MaterialTheme.typography.bodySmall
             )
         }
-    }
-}
-
-@SuppressLint("CoroutineCreationDuringComposition")
-@Composable
-fun PermissionHandler(
-    onPermissionsGranted: () -> Unit,
-    onPermissionsDenied: () -> Unit,
-    activity: AddDeviceActivity
-) {
-    val context = LocalContext.current
-    val currentActivity = LocalContext.current as Activity
-    var showRationale by remember { mutableStateOf(false) }
-    val permissionsLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestMultiplePermissions()
-    ) { permissions ->
-        if (permissions.all { it.value }) {
-            onPermissionsGranted()
-        } else {
-            onPermissionsDenied()
-        }
-    }
-
-    val requiredPermissions = remember {
-        when {
-            Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
-                // Android 12+ (API 31+)
-                arrayOf(
-                    Manifest.permission.BLUETOOTH_SCAN,
-                    Manifest.permission.BLUETOOTH_CONNECT
-                )
-            }
-
-            Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q -> {
-                // Android 10-11 (API 29-30)
-                arrayOf(
-                    Manifest.permission.ACCESS_FINE_LOCATION,
-                    Manifest.permission.BLUETOOTH,
-                    Manifest.permission.BLUETOOTH_ADMIN
-                )
-            }
-
-            else -> {
-                // Android 6.0-9 (API 23-28)
-                arrayOf(
-                    Manifest.permission.ACCESS_COARSE_LOCATION,
-                    Manifest.permission.BLUETOOTH,
-                    Manifest.permission.BLUETOOTH_ADMIN
-                )
-            }
-        }
-    }
-
-    LaunchedEffect(Unit) {
-        val missingPermissions = requiredPermissions.filter {
-            ContextCompat.checkSelfPermission(context, it) != PackageManager.PERMISSION_GRANTED
-        }
-
-        when {
-            missingPermissions.isEmpty() -> onPermissionsGranted()
-            missingPermissions.any { perm ->
-                ActivityCompat.shouldShowRequestPermissionRationale(currentActivity, perm)
-            } -> showRationale = true
-
-            else -> permissionsLauncher.launch(requiredPermissions)
-        }
-    }
-
-    if (showRationale) {
-        AlertDialog(
-            onDismissRequest = { showRationale = false },
-            title = { Text("Bluetooth permission is required") },
-            text = { Text("This feature requires Bluetooth permission to discover nearby devices") },
-            confirmButton = {
-                TextButton(onClick = {
-                    permissionsLauncher.launch(requiredPermissions)
-                    showRationale = false
-                }) {
-                    Text("Continue")
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showRationale = false }) {
-                    Text("Cancel")
-                }
-            }
-        )
-    }
-
-    val bluetoothAdapter = BluetoothAdapter.getDefaultAdapter()
-    if (bluetoothAdapter != null) {
-        val isEnabled = bluetoothAdapter.isEnabled
-        if (!isEnabled) {
-            BluetoothHelper(activity).enableBluetooth()
-        }
-    }
-}
-
-
-class BluetoothHelper(private val activity: Activity) {
-    companion object {
-        const val REQUEST_ENABLE_BT = 1
-    }
-
-    fun enableBluetooth() {
-        if (checkPermission().not()) return
-
-        val enableBtIntent = Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE)
-        activity.startActivityForResult(enableBtIntent, REQUEST_ENABLE_BT)
-    }
-
-    private fun checkPermission(): Boolean {
-        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            ContextCompat.checkSelfPermission(
-                activity,
-                Manifest.permission.BLUETOOTH_CONNECT
-            ) == PackageManager.PERMISSION_GRANTED
-        } else true
     }
 }
 
