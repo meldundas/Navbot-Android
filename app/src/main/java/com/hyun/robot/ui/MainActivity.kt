@@ -90,6 +90,9 @@ import androidx.core.content.ContextCompat.startActivity
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.ficat.easyble.BleDevice
 import com.ficat.easyble.gatt.callback.BleConnectCallback
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import com.hyun.robot.MyApplication
 import com.hyun.robot.MyApplication.Companion.bleManager
 import com.hyun.robot.R
@@ -129,7 +132,14 @@ class MainActivity : BaseActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_FULLSCREEN
+        
+        // Fix: Replace deprecated systemUiVisibility with WindowInsetsControllerCompat
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        WindowCompat.getInsetsController(window, window.decorView).let { controller ->
+            controller.hide(WindowInsetsCompat.Type.statusBars())
+            controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        }
+        
         actionBar?.hide()
         context = this
         showLoading.value = false
@@ -141,8 +151,11 @@ class MainActivity : BaseActivity() {
             if (showSplash) {
                 LoadingScreen(onTimeout = { showSplash = false })
             } else {
-                MainScreen(this)
-                showSplash = false
+<<<<<<< HEAD
+                MainScreen()
+=======
+                MainScreen()
+>>>>>>> tank
             }
             if (showLoading.value) {
                 LoadingScreenPage(onTimeout = { showLoading.value = false })
@@ -174,17 +187,20 @@ fun LoadingScreenPage(onTimeout: () -> Unit) {
 
 @Composable
 fun AddDevice() {
-    val intent = Intent(LocalContext.current, AddDeviceActivity::class.java)
-    var bundle = Bundle()
     val context = LocalContext.current
+    val intent = Intent(context, AddDeviceActivity::class.java)
     LaunchedEffect(Unit) {
-        startActivity(context, intent, bundle)
+        // Fix: Use context.startActivity(intent) instead of deprecated static startActivity
+        context.startActivity(intent)
     }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
+<<<<<<< HEAD
 fun MainScreen(activity: BaseActivity = MainActivity()) {
+=======
+fun MainScreen(activity: BaseActivity = MainActivity()) {>>>>>>> tank
     val image = painterResource(R.drawable.bg_robot_list)
     var isAddDeviceScreenVisible by remember { mutableStateOf(false) }
     val bluetoothManager = activity.getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager
@@ -283,22 +299,24 @@ fun MainScreen(activity: BaseActivity = MainActivity()) {
 
 @SuppressLint("MissingPermission")
 @Composable
-fun ShowDetail(device: BleManagerDevice.BluetoothManagerDevice) {
-    val devInfo = BluetoothManagerDeviceInfo(
-        name = device.name ?: "",
-        address = device.address ?: "",
-        robotName = device.robotName ?: "",
-        connState = device.connState ?: 1
-    )
+<<<<<<< HEAD
+fun ShowDetail(device: BleManagerDevice.BluetoothManagerDevice, deviceName: String) {
     val context = LocalContext.current
     val intent = Intent(context, DeviceDetailActivity::class.java).apply {
         putExtra("DEVICE_ADDRESS", device.address)
-        putExtra("DEVICE_NAME", device.robotName)
-        putExtra("DEVICE", devInfo)
+        putExtra("DEVICE_NAME", deviceName)
     }
-    val bundle = Bundle()
+=======
+fun ShowDetail(device: BleManagerDevice.BluetoothManagerDevice, deviceName: String) {
+    val context = LocalContext.current
+    val intent = Intent(context, DeviceDetailActivity::class.java).apply {
+        putExtra("DEVICE_ADDRESS", device.address)
+        putExtra("DEVICE_NAME", deviceName)
+    }
+>>>>>>> tank
     LaunchedEffect(Unit) {
-        startActivity(context, intent, bundle)
+        // Fix: Use context.startActivity(intent) instead of deprecated static startActivity
+        context.startActivity(intent)
     }
 }
 
@@ -431,6 +449,23 @@ private fun GridItem(
     }
     device.robotName = deviceName
     val backgroundColor = Color.White
+<<<<<<< HEAD
+=======
+    
+    // Fix: Properly handle nullable values to avoid the redundant Elvis operator warning 
+    // and prevent literal "null" strings in the UI.
+    // Fix: Properly handle nullable values to avoid the redundant Elvis operator warning
+    // and prevent literal "null" strings in the UI.
+    val deviceName = when {
+        !device.robotName.isNullOrEmpty() -> device.robotName!!
+        !device.name.isNullOrEmpty() || !device.address.isNullOrEmpty() -> {
+            val name = device.name ?: ""
+            val suffix = device.address?.let { getFirst8CharsOfMac(it) } ?: ""
+            name + suffix
+        }
+        else -> "Unknown"
+    }
+>>>>>>> tank
 
     Box(
         modifier = modifier
@@ -475,8 +510,11 @@ private fun GridItem(
                         .size(120.dp)
                         .align(Alignment.Center)
                         .clickable { isShowDetail = true },
-                    contentScale = ContentScale.Fit,
+                    contentScale = ContentScale.Fit
                 )
+            }
+            if (isShowDetail) {
+                ShowDetail(device, deviceName)
             }
         }
     }
@@ -489,6 +527,7 @@ private fun GridItem(
         showRetry = true
     }
 
+<<<<<<< HEAD
     if(!infoEvent.isNullOrEmpty()){
         deviceViewModel.clearInfoEvent()
         if(MyApplication.deviceInfo != null) {
@@ -515,6 +554,18 @@ private fun GridItem(
             showLoading = false
             isConnectDevice = false
             showRetry = true
+=======
+@Composable
+fun BatteryIndicator(
+    level: Int, // 0-100
+    modifier: Modifier = Modifier
+) {
+    Box(modifier = modifier) {
+        val canvasColor = when {
+            level < 20 -> Color.Red
+            level < 50 -> Color.Yellow
+            else -> Color.Green
+>>>>>>> tank
         }
     }
 
@@ -550,6 +601,7 @@ private fun GridItem(
 @SuppressLint("InvalidColorHexValue")
 @Composable
 fun ShowRobotSettingModal(
+<<<<<<< HEAD
     onDismiss: () -> Unit,
     onShowDialog: (Boolean) -> Unit,
     onShowSettingDialog: (Boolean) -> Unit,
@@ -751,15 +803,154 @@ fun ShowRenameModal(
                     .width(330.dp)
                     .padding(16.dp),
                 shape = RoundedCornerShape(24.dp),
+=======
+    device: BleManagerDevice.BluetoothManagerDevice,
+    onDismiss: () -> Unit,
+    onShowDialog: (Boolean) -> Unit,
+    onShowSettingDialog: (Boolean) -> Unit,
+) {
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Card(
+            modifier = Modifier
+                .wrapContentSize()
+                .height(360.dp)
+                .wrapContentHeight(Alignment.Bottom),
+            shape = RoundedCornerShape(24.dp),
+        ) {
+            Row(
+                modifier = Modifier.padding(8.dp)
             ) {
-                Column(
-                    modifier = Modifier.padding(
-                        top = 24.dp,
-                        bottom = 24.dp,
-                        start = 40.dp,
-                        end = 40.dp
+                IconButton(modifier = Modifier.size(70.dp), onClick = {
+                    onDismiss()
+                    onShowDialog(true)
+                }) {
+                    Icon(
+                        tint = Color.Black,
+                        painter = painterResource(R.drawable.ic_item_rename),
+                        contentDescription = "Rename",
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(12.dp)
+                    )
+                }
+
+                IconButton(modifier = Modifier.size(70.dp), onClick = {
+                    onShowSettingDialog(true)
+                    onDismiss()
+                }) {
+                    Icon(
+                        tint = Color.Black,
+                        painter = painterResource(R.drawable.ic_item_settings),
+                        contentDescription = "Rename",
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(12.dp)
+                    )
+                }
+
+                IconButton(modifier = Modifier.size(70.dp), onClick = {
+                    bleManager.removePersistedDevicesDevice(device)
+                    bleManager.removePairedDevicesDevice(device)
+                    onDismiss()
+                }) {
+                    Icon(
+                        tint = Color.Red,
+                        painter = painterResource(R.drawable.ic_item_remove),
+                        contentDescription = "Rename",
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(12.dp)
+                    )
+                }
+            }
+        }
+    }
+}
+
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ShowRenameModal(
+    device: BleManagerDevice.BluetoothManagerDevice,
+    onDismiss: () -> Unit
+) {
+    val editText = remember { mutableStateOf(device.robotName.toString()) }
+
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Card(
+            modifier = Modifier
+                .wrapContentSize()
+                .width(330.dp)
+                .padding(16.dp),
+            shape = RoundedCornerShape(24.dp),
+        ) {
+            @Suppress("DEPRECATION")
+            Column(
+                modifier = Modifier.padding(
+                    top = 24.dp,
+                    bottom = 24.dp,
+                    start = 40.dp,
+                    end = 40.dp
+                )
+>>>>>>> tank
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = "Rename",
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 16.sp,
+                        modifier = Modifier.height(30.dp)
+                    )
+                    IconButton(
+                        modifier = Modifier.size(18.dp),
+                        onClick = onDismiss,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Close,
+                            contentDescription = "Close",
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
+                TextField(
+                    value = editText.value,
+                    onValueChange = { editText.value = it },
+                    singleLine = true,
+                    modifier = Modifier
+                        .width(240.dp)
+                        .height(70.dp)
+                        .padding(top = 20.dp)
+                    ,
+                    colors = TextFieldDefaults.colors(
+                        focusedContainerColor = Color(0x4FC4BEBE),
+                        unfocusedContainerColor = Color(0x4FC4BEBE),
+                        focusedIndicatorColor = Color.Transparent,
+                        unfocusedIndicatorColor = Color.Transparent
+                    )
+                )
+                Button(
+                    onClick = {
+                        bleManager.updateDeviceName(device, editText.value)
+                        onDismiss()
+                    },
+                    modifier = Modifier
+                        .width(240.dp)
+                        .height(70.dp)
+                        .padding(top = 30.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Color(0xFF007AFF)
                     )
                 ) {
+<<<<<<< HEAD
                     // Dialog Header with Close Button
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -1062,14 +1253,88 @@ fun ShowEditTextModal(
                     ) {
                         Text("OK", fontSize = 14.sp, color = Color.White)
                     }
-                }
-            }
-        }
-    }
-}
+=======
+                    Text("OK", fontSize = 14.sp, color = Color.White)
+                    // Dialog Header with Close Button
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = "Rename",
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 16.sp,
+                            modifier = Modifier.height(30.dp)
+                        )
+                        IconButton(
+                            modifier = Modifier.size(18.dp),
+                            onClick = {
+                                showDialog = false
+                                onDismiss(editText.value)
+                            }
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Close,
+                                contentDescription = "Close",
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    }
+
+                    Text(
+                        text = "Rename enter a maximum of 20 characters",
+                        color = Color.Gray,
+                        fontSize = 10.sp,
+                        modifier = Modifier.height(30.dp)
+                    )
+
+                    Spacer(modifier = Modifier.height(20.dp))
+
+                    // TextField for editing the name
+                    TextField(
+                        value = editText.value,
+                        onValueChange = { newText ->
+                            if (newText.length <= 20) {
+                                editText.value = newText
+                            }
+                        },
+                        singleLine = true,
+                        modifier = Modifier
+                            .width(240.dp)
+                            .height(70.dp),
+                        colors = TextFieldDefaults.textFieldColors(
+                            containerColor = Color(0x4FC4BEBE),
+                            focusedIndicatorColor = Color.Transparent,
+                            unfocusedIndicatorColor = Color.Transparent
+                        )
+                    )
+
+                    // Save Button
+                    Button(
+                        onClick = {
+                            if(editText.value.isEmpty()){
+                                showToast("please enter name first!")
+                            }else if(editText.value.length > 20){
+                                showToast("Rename enter a maximum of 20 characters!")
+                            }else {
+                                bleManager.updateDeviceName(device, editText.value)
+                                setNameDeviceInfo(editText.value)
+                                showDialog = false
+                                onDismiss(editText.value)
+                            }
+                        },
+                        modifier = Modifier
+                            .width(240.dp)
+                            .height(70.dp)
+                            .padding(top = 30.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF007AFF))
+                    ) {
+                        Text("OK", fontSize = 14.sp, color = Color.White)
+                    }
 
 @Composable
 fun ShowDeviceSettingPage(device: BleManagerDevice.BluetoothManagerDevice) {
+<<<<<<< HEAD
     val devInfo = BluetoothManagerDeviceInfo(
         name = device.name ?: "",
         address = device.address ?: "",
@@ -1077,14 +1342,22 @@ fun ShowDeviceSettingPage(device: BleManagerDevice.BluetoothManagerDevice) {
         connState = device.connState ?: 1
     )
     val intent = Intent(LocalContext.current, DeviceSettingActivity::class.java).apply {
+=======
+    val context = LocalContext.current
+    val intent = Intent(context, DeviceSettingActivity::class.java).apply {
+>>>>>>> tank
         putExtra("DEVICE_ADDRESS", device.address)
         putExtra("DEVICE_NAME", device.robotName)
         putExtra("DEVICE", devInfo)
     }
+<<<<<<< HEAD
     val bundle = Bundle()
     val context = LocalContext.current
+=======
+>>>>>>> tank
     LaunchedEffect(Unit) {
-        startActivity(context, intent, bundle)
+        // Fix: Use context.startActivity(intent) instead of deprecated static startActivity
+        context.startActivity(intent)
     }
 }
 
@@ -1115,12 +1388,6 @@ fun RobotItemTopView(
 ) {
     var isEditing by remember { mutableStateOf(false) }
     var nameText by remember { mutableStateOf(initialText) }
-    var showRenameDialog by remember { mutableStateOf(false) }
-    var showSplash by remember { mutableStateOf(false) }
-    var showRemove by remember { mutableStateOf(false) }
-    var showRetry by remember { mutableStateOf(false) }
-    var isConnectDevice by remember { mutableStateOf(false) }
-    var batteryLevel by remember { mutableIntStateOf(0) }
 
     val statusCallBack = object: MyApplication.ConnectStatusCallback{
         override fun onSuccess() {
@@ -1240,13 +1507,9 @@ fun RobotItemTopView(
         ) {
             Text(
                 modifier = Modifier
-                    .padding(start = 16.dp),
-                text = nameText,
-                color = Color.Black,
-                fontWeight = FontWeight.Bold,
-                fontSize = 16.sp,
-                maxLines = 2,
-            )
+                    .padding(start = 16.dp)
+                    .clickable { isEditing = true },
+                text = initialText,
         }
 
         IconButton(
@@ -1265,6 +1528,7 @@ fun RobotItemTopView(
 
         if (isEditing) {
             ShowRobotSettingModal(
+                device = device,
                 onDismiss = { isEditing = false },
                 onShowDialog = { showRenameDialog = it },
                 onShowSettingDialog = { showSplash = it },
@@ -1325,9 +1589,3 @@ fun DefaultPreview() {
         MainScreen()
     }
 }
-
-
-
-
-
-

@@ -557,7 +557,77 @@ fun DeviceSettingScreen(
 //                                        }
 //                                    }
 //                                }
-                            }
+                            if (!isClient) {
+                                Row(modifier = Modifier.fillMaxWidth()) {
+                                    OutlinedTextField(
+                                        textStyle = TextStyle(
+                                            fontWeight = FontWeight.Medium,
+                                            fontSize = 17.sp
+                                        ),
+                                        value = deviceInfo.deviceAddress,
+                                        readOnly = true,
+                                        onValueChange = { deviceInfo.deviceAddress = it },
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(50.dp)
+                                            .offset(y = 30.dp),
+                                        shape = RoundedCornerShape(12.dp),
+                                        colors = OutlinedTextFieldDefaults.colors(
+                                            focusedBorderColor = Color(0x34A1A3A8),
+                                            unfocusedBorderColor = Color(0x34A1A3A8),
+                                        )
+                                    )
+                                }
+                            } else {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxHeight()
+                                        .fillMaxWidth()
+                                        .background(Color.White)
+                                        .offset(y = 30.dp)
+                                        .wrapContentHeight(Alignment.Top)
+                                        .border(
+                                            width = 1.dp,
+                                            color = Color(0x34A1A3A8),
+                                            shape = RoundedCornerShape(16.dp)
+                                        )
+                                ) {
+                                    Column(
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(top = 8.dp, start = 14.dp, end = 14.dp)
+                                                .clickable {
+                                                    isShowWifiDialog = true
+                                                }
+                                        ) {
+                                            Text(
+                                                modifier = Modifier.weight(0.3f),
+                                                text = "Wifi Name",
+                                                fontSize = 15.sp,
+                                                color = Color(0xFF000000)
+                                            )
+                                            Row(
+                                                modifier = Modifier.weight(0.7f),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.End
+                                            ) {
+                                                Text(
+                                                    text = wifiName,
+                                                    fontSize = 14.sp,
+                                                    color = Color(0xFF000000),
+                                                    modifier = Modifier.padding(end = 8.dp)
+                                                )
+                                                Image(
+                                                    painter = painterResource(id = R.drawable.ic_next),
+                                                    contentDescription = "next",
+                                                    modifier = Modifier.size(16.dp)
+                                                )
+                                            }
+                                        }
+>>>>>>> tank
 
 //                            Spacer(modifier = Modifier.height(10.dp))
 //                            Column(
@@ -1658,7 +1728,6 @@ fun setNameDeviceInfo(name: String) {
     }
 }
 
-//set wifi info
 fun setWifiDeviceInfo(ssid: String, password: String, type: String,cloudToken:String,openAIToken:String ) {
     GlobalScope.launch {
         delay(500)
