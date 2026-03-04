@@ -128,10 +128,10 @@ private lateinit var webSocketManager: WebSocketManager
 private var isReady = false
 private const val timeoutMillis: Long = 10000
 private val handler = Handler(Looper.getMainLooper())
+
 @SuppressLint("InvalidColorHexValue", "AutoboxingStateCreation")
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-
 fun DeviceDetailScreen(
     content: DeviceDetailActivity = DeviceDetailActivity(),
     devInfo: BleManagerDevice.BluetoothManagerDevice? = null,
@@ -143,7 +143,6 @@ fun DeviceDetailScreen(
     val emojiListEvent by deviceViewModel.emojiListEvent.collectAsState()
 
     var isWifi by remember { mutableStateOf(false) }
-    var showSetting by remember { mutableStateOf(false) }
     var showSplash by remember { mutableStateOf(true) }
     val image = painterResource(R.drawable.bg_detail)
     var gotoHome by remember { mutableStateOf(false) }
@@ -152,14 +151,10 @@ fun DeviceDetailScreen(
     var isConnectDevice by remember { mutableStateOf(false) }
     var showExpressionModal by remember { mutableStateOf(false) }
     var level by remember { mutableIntStateOf(0) }
-    var isEditing by remember { mutableStateOf(false) }
-    var showRenameDialog by remember { mutableStateOf(false) }
-    var showRemove by remember { mutableStateOf(false) }
     var isConnected by remember { mutableStateOf(true) }
     var emojiList = remember { mutableStateListOf<String>() }
     var isToggleOn by remember { mutableStateOf(false) }
     var showLoading by remember { mutableStateOf(true) }
-    var webSocketCloudUrl by remember { mutableStateOf("") }
     var isToggleReady by remember { mutableStateOf(false) }
     var showRetry by remember { mutableStateOf(false) }
     isBluetoothDevice = !isWifi
@@ -193,7 +188,6 @@ fun DeviceDetailScreen(
         if (MyApplication.emojiList.isNotEmpty()) { emojiList.addAll(MyApplication.emojiList) }
     }
 
-    //1. en-01  2. es-02  3.
     var robotType by remember { mutableIntStateOf(1) }
     if (detaildevice != null) {
         if (detaildevice!!.name.equals("navbot_en01")) {
@@ -257,8 +251,6 @@ fun DeviceDetailScreen(
             isToggleOn = false
         }
     }
-//    webSocketCloudUrl = serviceUrl + (MyApplication.bleManager.getToken(detaildevice!!.address!!,"cloud_token") ?: "c1a51d1241ff4c06aa74fa7ab962ca05")
-//    webSocketManager = WebSocketManager(webSocketCloudUrl)
 
     fun getEmojiList(){
         MyApplication.bluetoothService?.getEmojiListCallback(object:MyApplication.BleInfoCallback{
@@ -372,89 +364,6 @@ fun DeviceDetailScreen(
                         }
                     },
                     actions = {
-                        if(robotType ==1) {
-                            Card(
-                                shape = RoundedCornerShape(24.dp),
-                                modifier = Modifier
-                                    .background(Color.Transparent)
-                                    .padding(top = 1.dp),
-                                colors = CardDefaults.cardColors(
-                                    containerColor = Color(0xF000000)
-                                )
-                            ) {
-//                                Row(
-//                                    modifier = Modifier
-//                                        .wrapContentSize()
-//                                        .padding(start = 4.dp, end = 4.dp),
-//                                    horizontalArrangement = Arrangement.SpaceEvenly
-//                                ) {
-//                                    Button(
-//                                        contentPadding = PaddingValues(4.dp),
-//                                        onClick = {
-//                                            isWifi = false
-//                                            isBluetoothDevice = true
-//                                            if(robotDeviceType == 1 ) {
-//                                                webSocketManager.disconnect()
-//                                                isToggleOn = false
-//                                                showLoading = true
-//                                            }
-//                                        },
-//                                        modifier = Modifier
-//                                            .height(37.dp)
-//                                            .width(40.dp)
-//                                            .padding(top = 4.dp, bottom = 4.dp),
-//                                        colors = ButtonDefaults.buttonColors(
-//                                            containerColor = if (!isWifi) Color.White else Color.Transparent,
-//                                        )
-//                                    ) {
-//
-//                                        Image(
-//                                            painter = painterResource(R.drawable.ic_bluetooth),
-//                                            contentDescription = "",
-//                                            modifier = Modifier
-//                                                .height(17.dp)
-//                                                .width(23.dp),
-//                                            contentScale = ContentScale.Fit,
-//                                            colorFilter = if (!isWifi) ColorFilter.tint(Color.Black) else ColorFilter.tint(
-//                                                Color(0xff949799)
-//                                            ),
-//                                        )
-//                                    }
-//                                    Button(
-//                                        contentPadding = PaddingValues(4.dp),
-//                                        onClick = {
-//                                            isWifi = true
-//                                            isBluetoothDevice = false
-//                                            if(robotDeviceType == 1 ) {
-//                                                webSocketManager.connect()
-//                                                isToggleOn = true
-//                                                showLoading = false
-//                                            }
-//                                        },
-//                                        modifier = Modifier
-//                                            .height(37.dp)
-//                                            .width(40.dp)
-//                                            .padding(top = 4.dp, bottom = 4.dp),
-//                                        colors = ButtonDefaults.buttonColors(
-//                                            containerColor = if (isWifi) Color.White else Color.Transparent,
-//                                        )
-//                                    ) {
-//
-//                                        Image(
-//                                            painter = painterResource(R.drawable.ic_wifi),
-//                                            contentDescription = "",
-//                                            modifier = Modifier
-//                                                .height(17.dp)
-//                                                .width(23.dp),
-//                                            contentScale = ContentScale.Fit,
-//                                            colorFilter = if (isWifi) ColorFilter.tint(Color.Black) else ColorFilter.tint(
-//                                                Color(0xff949799)
-//                                            ),
-//                                        )
-//                                    }
-//                                }
-                            }
-                        }
                         Row(
                             modifier = Modifier
                                 .size(80.dp)
@@ -499,22 +408,6 @@ fun DeviceDetailScreen(
                                     modifier = Modifier.size(40.dp)
                                 )
                             }
-
-//                            IconButton(
-//                                onClick = {
-//                                    showSetting = !showSetting
-//                                },
-//                                modifier = Modifier
-//                                    .size(40.dp)
-//                                    .padding(end = 18.dp),
-//                            ) {
-//                                Icon(
-//                                    painter = painterResource(id = R.drawable.ic_settings),
-//                                    contentDescription = "Setting",
-//                                    tint = Color.Unspecified,
-//                                    modifier = Modifier.size(20.dp)
-//                                )
-//                            }
                         }
                     }
                 )
@@ -612,14 +505,12 @@ fun DeviceDetailScreen(
                                 IconButton(
                                     onClick = {
                                         var isConnectWifiOrBluetooth = MyApplication.bleManager.bleManager.isConnected(detaildevice?.address)
-//                                        var isConnectWifiOrBluetooth =  MyApplication.bleManager.bleManager.isConnected(detaildevice?.address) || webSocketManager.isConnect()
                                         if (isReady && isConnectWifiOrBluetooth
                                         ) {
                                             showExpressionModal = true
                                         } else {
                                             if (isReady && !isConnectWifiOrBluetooth) {
                                                 showRetry = true
-//                                                toConnectDevice()
                                             }
                                         }
                                     },
@@ -665,21 +556,18 @@ fun DeviceDetailScreen(
                                 IconButton(
                                     onClick = {
                                         var isConnectWifiOrBluetooth = MyApplication.bleManager.bleManager.isConnected(detaildevice?.address)
-//                                        var isConnectWifiOrBluetooth = MyApplication.bleManager.bleManager.isConnected(detaildevice?.address) || webSocketManager.isConnect()
-//                                        isToggleOn = isConnectDevice
                                         if (!isReady) {
                                             showToast("Please turn on the ‘ROBOT GO’ button first.")
                                         } else if (isReady && isConnectWifiOrBluetooth) {
                                             Handler(Looper.getMainLooper()).postDelayed(
                                                 {
-                                                    sendBleJumpData()
+                                                    sendBleJumpDataLocal()
                                                 },
                                                 100
                                             )
                                         } else {
                                             if (isReady) {
                                                 showRetry = true
-//                                                toConnectDevice()
                                             }
                                         }
                                     },
@@ -711,7 +599,6 @@ fun DeviceDetailScreen(
 
     if (showSplash) {
         if (!MyApplication.bleManager.bleManager.isConnected(detaildevice?.address)) {
-//            if (!(MyApplication.bleManager.bleManager.isConnected(detaildevice?.address ) || webSocketManager.isConnect())) {
             isConnectDevice = false
             activity.LoadingAlertConnectingDialog(
                 isConnecting = showSplash,
@@ -745,20 +632,10 @@ fun DeviceDetailScreen(
         }
     }
 
-    if (showSetting) {
-        ShowRobotSettingModal(
-            onDismiss = { isEditing = false },
-            onShowDialog = { showRenameDialog = it },
-            onShowSettingDialog = { showSplash = it },
-            onShowRemoveDialog = { showRemove = it }
-        )
-    }
-
     if (showRetry && isReady) {
         ShowReTryModal(onDismiss = {
             if (it) {
                 if (!MyApplication.bleManager.bleManager.isConnected(detaildevice?.address)) {
-//                if (!(MyApplication.bleManager.bleManager.isConnected(detaildevice?.address ) || webSocketManager.isConnect())) {
                     showLoading = true
                     isToggleOn = false
                     isConnectDevice = false
@@ -1006,7 +883,6 @@ fun EmotionSelector(
                     modifier = Modifier
                         .clickable {
                             onEmotionSelected(index)
-                            // Only scroll if index - 2 is non-negative
                             if (index - 2 >= 0) {
                                 scope.launch {
                                     listState.animateScrollToItem(index - 2)
@@ -1206,7 +1082,7 @@ fun getDirection(x: Int, y: Int): String {
 }
 
 //send command base info(heiht...)
-fun sendBleSettingData() {
+fun sendBleSettingDataLocal() {
     if(robotDeviceType == 1 ) {
         if(isBluetoothDevice) {
             MyApplication.bleManager.sendCommand(
@@ -1227,7 +1103,7 @@ fun sendBleSettingData() {
 }
 
 //send jump command
-fun sendBleJumpData() {
+fun sendBleJumpDataLocal() {
     if(robotDeviceType == 1 ) {
         if(isBluetoothDevice) {
             MyApplication.bleManager.sendCommand(
@@ -1352,7 +1228,7 @@ fun VerticalSliderView(
                     }else if(verticalName == "Angular Vel"){
                         angularVel = BleCommand.intToUnsignedByte((volume * verticalPlusValue + verticalAddValue).toInt())
                     }
-                    sendBleSettingData()
+                    sendBleSettingDataLocal()
                 }
             },
             canDrag = canDrag
@@ -1412,7 +1288,7 @@ private fun Offset.withEpsilonZero(epsilon: Float = 0.5f): Offset {
     return Offset(nx, ny)
 }
 
-class JoystickFilter(private val alpha: Float = 0.3f) {
+class LocalJoystickFilter(private val alpha: Float = 0.3f) {
     private var filteredX = 0f
     private var filteredY = 0f
 
@@ -1428,7 +1304,7 @@ class JoystickFilter(private val alpha: Float = 0.3f) {
     }
 }
 
-class KalmanFilterProcessor {
+class LocalKalmanFilterProcessor {
     private var lastEstimate = Offset.Zero
     private var errorCovariance = Offset(1f, 1f)
 
@@ -1464,8 +1340,8 @@ fun Joystick(
     val density = LocalDensity.current
     val radiusPx = with(density) { radius.toPx() }
     var buttonOffset by remember { mutableStateOf(Offset.Zero) }
-    val kalmanFilter = remember { KalmanFilterProcessor() }
-    val filter = remember { JoystickFilter(alpha = 0.25f) }
+    val kalmanFilter = remember { LocalKalmanFilterProcessor() }
+    val filter = remember { LocalJoystickFilter(alpha = 0.25f) }
     var isJoystickActive by remember { mutableStateOf(false) }
     val axisDeadZone = 6f
     val epsilonZero = 1.0f
@@ -1553,7 +1429,6 @@ private fun sendJoystickData(direction: Offset) {
     joyY = direction.y.toInt().toByte()
 
     if (MyApplication.bleManager.bleManager.isConnected(detaildevice?.address)) {
-//    if ((MyApplication.bleManager.bleManager.isConnected(detaildevice?.address))|| webSocketManager.isConnect()) {
         Log.d(
             "sendBleJoyXYData",
             "BleDevice Data Response to " +

@@ -34,6 +34,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.paint
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ImageBitmap
@@ -58,6 +59,28 @@ import com.hyun.robot.R
 import kotlinx.coroutines.*
 
 open class BaseActivity : ComponentActivity(){
+
+    class KalmanFilterProcessor {
+        private var lastEstimate = Offset.Zero
+        private var errorCovariance = Offset(1f, 1f)
+
+        fun process(measurement: Offset): Offset {
+            val predictedEstimate = lastEstimate
+            val predictedErrorX = errorCovariance.x + 0.1f
+            val predictedErrorY = errorCovariance.y + 0.1f
+            val kalmanGainX = predictedErrorX / (predictedErrorX + 0.5f)
+            val kalmanGainY = predictedErrorY / (predictedErrorY + 0.5f)
+            val delta = measurement - predictedEstimate
+            val newEstimateX = predictedEstimate.x + kalmanGainX * delta.x
+            val newEstimateY = predictedEstimate.y + kalmanGainY * delta.y
+            lastEstimate = Offset(newEstimateX, newEstimateY)
+            val newErrorCovarianceX = (1f - kalmanGainX) * predictedErrorX
+            val newErrorCovarianceY = (1f - kalmanGainY) * predictedErrorY
+            errorCovariance = Offset(newErrorCovarianceX, newErrorCovarianceY)
+
+            return lastEstimate
+        }
+    }
 
     fun checkPermission(){
         val content = this
@@ -246,13 +269,12 @@ open class BaseActivity : ComponentActivity(){
     fun BackToHome() {
         val context = LocalContext.current
         val intent = Intent(context, MainActivity::class.java)
-        // Fix: Use context.startActivity(intent) instead of deprecated ContextCompat.startActivity
         context.startActivity(intent)
         finish()
     }
 
     fun Offset.applyDeadZone(threshold: Float = 2f): Offset {
-        val distance = getDistance()
+        val distance = this.getDistance()
         return when {
             distance < threshold -> Offset.Zero
             distance < threshold * 2 -> this * 0.5f
@@ -543,37 +565,6 @@ open class BaseActivity : ComponentActivity(){
         )
     }
 
-    //scan wifi
-    private fun startWifiScan(
-        wifiManager: WifiManager,
-        scope: CoroutineScope,
-        context: Context,
-        canScanCheck: () -> Boolean,
-        onScanStart: () -> Unit,
-        onPermissionDenied: () -> Unit
-    ) {
-        if (!canScanCheck()) {
-            onPermissionDenied()
-            return
-        }
-
-        scope.launch(Dispatchers.IO) {
-            try {
-                withContext(Dispatchers.Main) { onScanStart() }
-                val success = wifiManager.startScan()
-                if (!success) {
-                    withContext(Dispatchers.Main) {
-                        Toast.makeText(context, "Scan startup failed", Toast.LENGTH_SHORT).show()
-                    }
-                }
-            } catch (e: SecurityException) {
-                withContext(Dispatchers.Main) {
-                    onPermissionDenied()
-                }
-            }
-        }
-    }
-
     private fun getConnectedWifiBssid(context: Context): String? {
         val wifiManager = context.getSystemService(WIFI_SERVICE) as WifiManager
         return wifiManager.connectionInfo?.bssid?.takeIf { it != "02:00:00:00:00:00" }
@@ -676,11 +667,9 @@ fun BatteryIndicator(
         val canvasColor = when {
             level == 0 -> Color(0xffcdcdcd)
             level < 20 -> Color(0x80FF3B30)
-//            level < 50 -> Color.Yellow
             else -> Color(0x8034C759)
         }
 
-        //Battery frame
         Image(
             painter = painterResource(R.drawable.ic_battery),
             contentDescription = "",
@@ -688,7 +677,6 @@ fun BatteryIndicator(
             colorFilter = ColorFilter.tint(canvasColor)
         )
 
-        //Battery filling strip
         Canvas(
             modifier = Modifier
                 .matchParentSize()
@@ -703,45 +691,28 @@ fun BatteryIndicator(
             )
         }
 
-        // If the battery level is 0, a fork will be displayed
         if (level == 0) {
             Canvas(
                 modifier = Modifier
                     .matchParentSize()
                     .padding(start = 11.dp, end = 11.dp, top = 12.dp, bottom = 12.dp)
             ) {
-
-//                val strokeWidth = 2.dp.toPx()
-//                drawLine(
-//                    color = Color.Red,
-//                    start = Offset(0f, 0f),
-//                    end = Offset(size.width, size.height),
-//                    strokeWidth = strokeWidth
-//                )
-//                drawLine(
-//                    color = Color.Red,
-//                    start = Offset(size.width, 0f),
-//                    end = Offset(0f, size.height),
-//                    strokeWidth = strokeWidth
-//                )
                 drawImage(image = image, topLeft = Offset(size.width / 2 - image.width/ 2, size.height / 2 - image.height / 2))
             }
         }
 
-        // ⚡ If charging, display lightning icon
         if (charge) {
             Image(
                 painter = painterResource(R.drawable.ic_charging),
                 colorFilter = ColorFilter.tint(
                     when {
                         level < 20 -> Color.Yellow
-                        level < 50 -> Color.White
-                    else -> Color.White
+                        else -> Color.White
                 }),
                 contentDescription = "Charging",
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(12.dp) // Control the size/position of the lightning icon, adjustable
+                    .padding(12.dp)
             )
         }
     }

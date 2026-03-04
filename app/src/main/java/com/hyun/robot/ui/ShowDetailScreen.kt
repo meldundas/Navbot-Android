@@ -11,6 +11,7 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.util.Log
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -108,7 +109,7 @@ fun ShowDetailScreen(content: DeviceDetailActivity) {
     var showSplash by remember { mutableStateOf(true) }
     val image = painterResource(R.drawable.bg_detail)
     var gotoHome by remember { mutableStateOf(false) }
-    var deviceName by remember { mutableStateOf(content.deviceName ?: "") }
+    var deviceName by remember { mutableStateOf(content.deviceName) }
     var loadingText by remember { mutableStateOf("Connecting") }
     var isConnectDevice by remember { mutableStateOf(false) }
     var isToggleReady by remember { mutableStateOf(false) }
@@ -116,7 +117,7 @@ fun ShowDetailScreen(content: DeviceDetailActivity) {
     connectCallback = object : BleConnectCallback {
         override fun onFailure(failureCode: Int, info: String?, device: BleDevice?) {
             showLoading = false
-            MyApplication.bleManager.connectDev = null
+            MyApplication.bleManager.mCurrentDevice = null
             connectCount++
             showSplash = false
             isConnectDevice = false
@@ -135,7 +136,7 @@ fun ShowDetailScreen(content: DeviceDetailActivity) {
                 isToggleOn = true
                 bDevice = device.bluetoothDevice
                 MyApplication.bleManager.connectingDevice = bDevice
-                MyApplication.bleManager.connectDev = device
+                MyApplication.bleManager.mCurrentDevice = device
                 MyApplication.bleManager.connectedDevices.remove(device)
                 MyApplication.bleManager.connectedDevices.add(device)
             }
@@ -232,8 +233,10 @@ fun ShowDetailScreen(content: DeviceDetailActivity) {
                                         withContext(Dispatchers.IO) {
                                             isToggleOn = !isToggleOn
                                             if (isToggleOn) {
+                                                isConnectDevice = true
                                                 toConnectDevice(content)
                                             } else {
+                                                isConnectDevice = false
                                                 MyApplication.bleManager.disconnectDevice(content.deviceAddress)
                                             }
                                         }
@@ -342,11 +345,18 @@ fun ShowDetailScreen(content: DeviceDetailActivity) {
         if (showDialog) content.WifiListDialog(onDismiss = { showDialog = false }, onConnect = {})
     }
     if (showSplash) {
-        if (MyApplication.bleManager.connectDev?.isConnected != true) {
-            content.LoadingConnectingScreen(isConnecting = showSplash, loadingText = loadingText)
+        val isConnected = MyApplication.bleManager.bleManager.isConnected(content.deviceAddress)
+        if (!isConnected) {
+            content.LoadingAlertConnectingDialog(
+                isConnecting = showSplash, 
+                loadingText = loadingText,
+                background = Color.White,
+                color = Color.Black,
+                onTimeout = { showSplash = false }
+            )
             toConnectDevice(content)
         } else {
-            bDevice = MyApplication.bleManager.connectDev!!.bluetoothDevice
+            bDevice = MyApplication.bleManager.mCurrentDevice?.bluetoothDevice
             showLoading = false
             isToggleOn = true
             isConnectDevice = true
@@ -355,8 +365,9 @@ fun ShowDetailScreen(content: DeviceDetailActivity) {
 }
 
 private fun sendBleJoyXYData() {
+    val device = bDevice ?: return
     MyApplication.bleManager.sendDataToDevice(
-        device = bDevice!!,
+        device = device,
         dataToSend = BleCommand.getBleCommand(
             height = baseHeight,
             roll = roll,
@@ -371,8 +382,9 @@ private fun sendBleJoyXYData() {
 }
 
 fun sendBleSettingData() {
+    val device = bDevice ?: return
     MyApplication.bleManager.sendDataToDevice(
-        device = bDevice!!,
+        device = device,
         dataToSend = BleCommand.getBleCommand(
             height = baseHeight,
             roll = roll,
@@ -385,8 +397,9 @@ fun sendBleSettingData() {
 }
 
 fun sendBleJumpData() {
+    val device = bDevice ?: return
     MyApplication.bleManager.sendDataToDevice(
-        device = bDevice!!,
+        device = device,
         dataToSend = BleCommand.getBleCommand(
             height = baseHeight,
             roll = roll,
@@ -528,7 +541,6 @@ fun VerticalSliderView(context: Context, verticalName: String, verticalUnit: Str
                     if (isToggleOn) {
                         if (showLoading) toConnectDevice(context as DeviceDetailActivity)
                         else {
-                            bDevice = MyApplication.bleManager.connectingDevice
                             sendBleSettingData()
                         }
                     } else toConnectDevice(context as DeviceDetailActivity)
@@ -542,7 +554,7 @@ fun VerticalSliderView(context: Context, verticalName: String, verticalUnit: Str
 }
 
 fun Offset.applyDeadZone(threshold: Float = 2f): Offset {
-    val distance = getDistance()
+    val distance = this.getDistance()
     return when {
         distance < threshold -> Offset.Zero
         distance < threshold * 2 -> this * 0.5f
