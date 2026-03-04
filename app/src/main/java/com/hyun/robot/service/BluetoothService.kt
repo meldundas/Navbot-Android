@@ -17,7 +17,6 @@ import android.os.IBinder
 import android.util.Log
 import androidx.annotation.RequiresApi
 import androidx.core.app.NotificationCompat
-import androidx.localbroadcastmanager.content.LocalBroadcastManager
 import com.ficat.easyble.gatt.callback.BleConnectCallback
 import com.google.gson.Gson
 import com.hyun.robot.MyApplication
@@ -34,6 +33,11 @@ import kotlinx.coroutines.withContext
 import org.greenrobot.eventbus.EventBus
 import org.greenrobot.eventbus.Subscribe
 import org.greenrobot.eventbus.ThreadMode
+
+// Event classes
+data class DeviceInfoEvent(val deviceId: String)
+data class DeviceEmojiListEvent(val type: String)
+data class DeviceDisconnectEvent(val deviceId: String)
 
 class BluetoothService : Service() {
     private var bleInfoConnectCallback:MyApplication.BleInfoCallback? = null
@@ -187,9 +191,7 @@ class BluetoothService : Service() {
     fun onDeviceInfoResponse(event: DeviceInfoResponse) {
         MyApplication.deviceInfo = event.deviceInfo
 
-        val intent = Intent("DEVICE_INFO_EVENT")
-        intent.putExtra("deviceId", event.deviceInfo.mac)
-        LocalBroadcastManager.getInstance(this).sendBroadcast(intent)
+        EventBus.getDefault().post(DeviceInfoEvent(event.deviceInfo.mac))
         bleInfoConnectCallback?.onSuccess()
         deviceDetailBatteryConnectCallback?.onSuccess()
         val gson = Gson()
@@ -200,9 +202,7 @@ class BluetoothService : Service() {
     @Subscribe(threadMode = ThreadMode.MAIN, sticky = true)
     fun onEmojiListResponse(event: EmojiListResponse) {
         MyApplication.emojiList = event.data.expression
-        val intent = Intent("DEVICE_EMOJI_LIST_EVENT")
-        intent.putExtra("deviceId", event.data.type)
-        LocalBroadcastManager.getInstance(this).sendBroadcast(intent)
+        EventBus.getDefault().post(DeviceEmojiListEvent(event.data.type))
         getEmojiListConnectCallback?.onSuccess()
         val gson = Gson()
         Log.d("EventBus", "onEmojiListResponse BleDevice Data Response: ${gson.toJson(event.data)}")
@@ -247,8 +247,6 @@ class BluetoothService : Service() {
 
     @Subscribe(threadMode = ThreadMode.MAIN, sticky = true)
     fun onDeviceDisconnectResponse(event: DeviceDisconnectResponse) {
-        val intent = Intent("DEVICE_DISCONNECT_EVENT")
-        intent.putExtra("deviceId", event.data)
-        LocalBroadcastManager.getInstance(this).sendBroadcast(intent)
+        EventBus.getDefault().post(DeviceDisconnectEvent(event.data))
     }
 }

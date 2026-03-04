@@ -8,8 +8,6 @@ android {
     namespace = "com.hyun.robot"
     compileSdk = 36
 
-
-
     defaultConfig {
         applicationId = "com.hyun.robot"
         minSdk = 24
@@ -43,9 +41,6 @@ android {
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_1_8
         targetCompatibility = JavaVersion.VERSION_1_8
-    }
-    kotlinOptions {
-        jvmTarget = "1.8"
     }
     buildFeatures {
         compose = true
@@ -88,7 +83,6 @@ dependencies {
     implementation("io.coil-kt:coil-compose:2.4.0")
     implementation("io.coil-kt:coil-gif:2.4.0")
     implementation("org.greenrobot:eventbus:3.2.0")
-//    implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.6.0")
 
     implementation("androidx.lifecycle:lifecycle-viewmodel-ktx")
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose")

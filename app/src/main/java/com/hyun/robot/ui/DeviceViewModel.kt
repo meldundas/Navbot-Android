@@ -1,14 +1,15 @@
 package com.hyun.robot.ui
 
 import android.app.Application
-import android.content.BroadcastReceiver
-import android.content.Context
-import android.content.Intent
-import android.content.IntentFilter
 import androidx.lifecycle.AndroidViewModel
-import androidx.localbroadcastmanager.content.LocalBroadcastManager
+import com.hyun.robot.service.DeviceDisconnectEvent
+import com.hyun.robot.service.DeviceEmojiListEvent
+import com.hyun.robot.service.DeviceInfoEvent
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import org.greenrobot.eventbus.EventBus
+import org.greenrobot.eventbus.Subscribe
+import org.greenrobot.eventbus.ThreadMode
 
 class DeviceViewModel(application: Application) : AndroidViewModel(application) {
 
@@ -21,34 +22,28 @@ class DeviceViewModel(application: Application) : AndroidViewModel(application) 
     private val _infoEvent = MutableStateFlow<String?>(null)
     val infoEvent: StateFlow<String?> = _infoEvent
 
-    private val receiver = object : BroadcastReceiver() {
-        override fun onReceive(context: Context?, intent: Intent?) {
-            when (intent?.action) {
-                "DEVICE_DISCONNECT_EVENT" -> {
-                    _disconnectEvent.value = intent.getStringExtra("deviceId")
-                }
-                "DEVICE_DEVICE_EMOJI_LIST_EVENT" -> {
-                    _emojilistEvent.value = intent.getStringExtra("deviceId")
-                }
-                "DEVICE_INFO_EVENT" -> {
-                    _infoEvent.value = intent.getStringExtra("info")
-                }
-            }
-        }
-    }
-
     init {
-        val filter = IntentFilter().apply {
-            addAction("DEVICE_DISCONNECT_EVENT")
-            addAction("DEVICE_CONNECT_EVENT")
-            addAction("DEVICE_INFO_EVENT")
-        }
-        LocalBroadcastManager.getInstance(application).registerReceiver(receiver, filter)
+        EventBus.getDefault().register(this)
     }
 
     override fun onCleared() {
         super.onCleared()
-        LocalBroadcastManager.getInstance(getApplication()).unregisterReceiver(receiver)
+        EventBus.getDefault().unregister(this)
+    }
+
+    @Subscribe(threadMode = ThreadMode.MAIN)
+    fun onDeviceDisconnectEvent(event: DeviceDisconnectEvent) {
+        _disconnectEvent.value = event.deviceId
+    }
+
+    @Subscribe(threadMode = ThreadMode.MAIN)
+    fun onDeviceEmojiListEvent(event: DeviceEmojiListEvent) {
+        _emojilistEvent.value = event.type
+    }
+
+    @Subscribe(threadMode = ThreadMode.MAIN)
+    fun onDeviceInfoEvent(event: DeviceInfoEvent) {
+        _infoEvent.value = event.deviceId
     }
 
     fun clearDisconnectEvent() { _disconnectEvent.value = null }
