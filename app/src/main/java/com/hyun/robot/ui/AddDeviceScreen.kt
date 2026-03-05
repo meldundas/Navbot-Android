@@ -81,16 +81,17 @@ fun AddDeviceScreen(activity: AddDeviceActivity) {
         }
     }
 
-    val bluetoothManager = activity.getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager
-    val bluetoothAdapter = bluetoothManager.adapter
-    
-    // Auto-enable BT if possible or requested
-    if (bluetoothAdapter != null && !bluetoothAdapter.isEnabled) {
-        val enableBtIntent = Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE)
-        activity.startActivityForResult(
-            enableBtIntent,
-            BaseBlueManager.REQUEST_ENABLE_BT
-        )
+    // Move Bluetooth check to LaunchedEffect
+    LaunchedEffect(Unit) {
+        val bluetoothManager = activity.getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager
+        val bluetoothAdapter = bluetoothManager.adapter
+        if (bluetoothAdapter != null && !bluetoothAdapter.isEnabled) {
+            val enableBtIntent = Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE)
+            activity.startActivityForResult(
+                enableBtIntent,
+                BaseBlueManager.REQUEST_ENABLE_BT
+            )
+        }
     }
 
     fun getDeviceInfo(onResponse: () -> Unit) {
@@ -111,7 +112,7 @@ fun AddDeviceScreen(activity: AddDeviceActivity) {
     }
 
     fun scanBtnBleAction() {
-        if (hasPermissions) {
+        if (MyApplication.hasPermissions) {
             if (!isScanning) {
                 isScanning = true
                 bleManager.startDiscovery(object : BleScanCallback {
@@ -234,7 +235,8 @@ fun AddDeviceScreen(activity: AddDeviceActivity) {
     fun connectDevice(device: BleManagerDevice.BluetoothManagerDevice) {
         showLoading = true
         if (!isConnecting) {
-            val bDevice = bluetoothAdapter?.getRemoteDevice(device.address)
+            val bluetoothManager = activity.getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager
+            val bDevice = bluetoothManager.adapter?.getRemoteDevice(device.address)
             if (bDevice?.bondState != BluetoothDevice.BOND_BONDED) {
                 isPair = false
                 pairDevice(bDevice)
@@ -247,12 +249,15 @@ fun AddDeviceScreen(activity: AddDeviceActivity) {
         }
     }
 
-    if (!MyApplication.hasPermissions) {
-        activity.checkPermission()
-    } else {
-        if (isFirst) {
-            isFirst = false
-            scanBtnBleAction()
+    // Move permission check and initial scan to LaunchedEffect
+    LaunchedEffect(MyApplication.hasPermissions) {
+        if (!MyApplication.hasPermissions) {
+            activity.checkPermission()
+        } else {
+            if (isFirst) {
+                isFirst = false
+                scanBtnBleAction()
+            }
         }
     }
 

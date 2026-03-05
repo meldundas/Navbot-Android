@@ -79,11 +79,9 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import com.hyun.robot.MyApplication
-import com.hyun.robot.MyApplication.Companion.bleManager
 import com.hyun.robot.R
 import com.hyun.robot.ui.theme.RobotTheme
 import com.hyun.robot.utils.BleManagerDevice
-import com.hyun.robot.utils.RobotBleManager
 
 
 class MainActivity : BaseActivity() {
@@ -106,20 +104,21 @@ class MainActivity : BaseActivity() {
         super.onCreate(savedInstanceState)
         
         WindowCompat.setDecorFitsSystemWindows(window, false)
-        WindowCompat.getInsetsController(window, window.decorView).let { controller ->
+        WindowCompat.getInsetsController(window, window.decorView)?.let { controller ->
             controller.hide(WindowInsetsCompat.Type.statusBars())
             controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
         }
         
         actionBar?.hide()
         context = this
-        // MyApplication.isFirstDeviceDetail = true // Removed: does not exist in new version
         setContent {
-            var showSplash by remember { mutableStateOf(true) }
-            if (showSplash) {
-                LoadingScreen(onTimeout = { showSplash = false })
-            } else {
-                MainScreen()
+            RobotTheme {
+                var showSplash by remember { mutableStateOf(true) }
+                if (showSplash) {
+                    LoadingScreen(onTimeout = { showSplash = false })
+                } else {
+                    MainScreen()
+                }
             }
         }
         requestBLEPermission()
@@ -127,16 +126,11 @@ class MainActivity : BaseActivity() {
 
     override fun onDestroy() {
         super.onDestroy()
-        bleManager.stopDiscovery()
-    }
-}
-
-@Composable
-fun AddDevice() {
-    val context = LocalContext.current
-    val intent = Intent(context, AddDeviceActivity::class.java)
-    LaunchedEffect(Unit) {
-        context.startActivity(intent)
+        try {
+            if (::context.isInitialized) {
+                MyApplication.bleManager.stopDiscovery()
+            }
+        } catch (e: Exception) {}
     }
 }
 
@@ -148,11 +142,23 @@ fun AddDevice() {
 )
 fun MainScreen() {
     val context = LocalContext.current
-    // Use getInstance instead of direct constructor call
-    bleManager = RobotBleManager.getInstance(context)
+    val bleManager = MyApplication.bleManager
+    
+    // Add demo data if the list is empty
+    LaunchedEffect(Unit) {
+        val hasDemo = bleManager.pairedDevices.any { it.robotName == "Tank Test Robot" }
+        if (!hasDemo) {
+            val test = BleManagerDevice.BluetoothManagerDevice().apply {
+                robotName = "Tank Test Robot"
+                name = "Tank Test Robot"
+                address = "00:11:22:33:44:55"
+                connState = 1
+            }
+            bleManager.pairedDevices.add(test)
+        }
+    }
     
     val image = painterResource(R.drawable.bg_robot_list)
-    var isAddDeviceScreenVisible by remember { mutableStateOf(false) }
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -175,6 +181,7 @@ fun MainScreen() {
                         scrolledContainerColor = Color.Transparent
                     ),
                     title = {
+                        @Suppress("DEPRECATION")
                         Text(
                             "My Robot", fontWeight = FontWeight.SemiBold,
                             textAlign = TextAlign.Left,
@@ -188,7 +195,9 @@ fun MainScreen() {
             floatingActionButton = {
                 IconButton(
                     onClick = {
-                        isAddDeviceScreenVisible = true
+                        // Fix: Start activity directly in onClick to avoid ANR loop
+                        val intent = Intent(context, AddDeviceActivity::class.java)
+                        context.startActivity(intent)
                     },
                     modifier = Modifier
                         .size(56.dp)
@@ -224,9 +233,6 @@ fun MainScreen() {
                         )
                     }
                 }
-            }
-            if (isAddDeviceScreenVisible) {
-                AddDevice()
             }
         }
     }
@@ -328,7 +334,7 @@ fun BatteryIndicator(
     modifier: Modifier = Modifier
 ) {
     Box(modifier = modifier) {
-        var canvasColor = when {
+        val canvasColor = when {
             level < 20 -> Color.Red
             level < 50 -> Color.Yellow
             else -> Color.Green
@@ -436,6 +442,7 @@ fun RemoveModal(device: BleManagerDevice.BluetoothManagerDevice, onDismiss: (Boo
             shape = RoundedCornerShape(24.dp)
         ) {
             Column(modifier = Modifier.padding(24.dp)) {
+                @Suppress("DEPRECATION")
                 Text(
                     textAlign = TextAlign.Center,
                     text = "Are you sure you want to remove this device?",
@@ -463,8 +470,8 @@ fun RemoveModal(device: BleManagerDevice.BluetoothManagerDevice, onDismiss: (Boo
 
                     Button(
                         onClick = {
-                            bleManager.removePersistedDevicesDevice(device)
-                            bleManager.removePairedDevicesDevice(device)
+                            MyApplication.bleManager.removePersistedDevicesDevice(device)
+                            MyApplication.bleManager.removePairedDevicesDevice(device)
                             onDismiss(true)
                         },
                         modifier = Modifier.weight(1f).height(48.dp).padding(start = 8.dp),
@@ -500,6 +507,7 @@ fun ShowRenameModal(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
+                    @Suppress("DEPRECATION")
                     Text(
                         text = "Rename",
                         fontWeight = FontWeight.SemiBold,
@@ -531,7 +539,7 @@ fun ShowRenameModal(
                 )
                 Button(
                     onClick = {
-                        bleManager.updateDeviceName(device, editText.value)
+                        MyApplication.bleManager.updateDeviceName(device, editText.value)
                         onDismiss()
                     },
                     modifier = Modifier.width(240.dp).height(70.dp).padding(top = 30.dp),
@@ -573,6 +581,7 @@ fun RobotItemTopView(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)
     ) {
         Box(modifier = Modifier.weight(1f).clickable { isEditing = true }) {
+            @Suppress("DEPRECATION")
             Text(
                 modifier = Modifier.padding(start = 16.dp),
                 text = initialText,

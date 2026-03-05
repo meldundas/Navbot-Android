@@ -46,7 +46,7 @@ class DeviceDetailActivity : BaseActivity() {
             finish()
         }
 
-        // Initialize device from intent data
+        // Initialize device
         device = BleManagerDevice.BluetoothManagerDevice().apply {
             this.address = deviceAddress
             this.robotName = deviceName
@@ -76,7 +76,8 @@ class DeviceDetailActivity : BaseActivity() {
                         }
                     }
                 
-                DeviceDetailScreen(this, device)
+                // Use ShowDetailScreen for Tank Mode
+                ShowDetailScreen(this)
             }
         }
     }

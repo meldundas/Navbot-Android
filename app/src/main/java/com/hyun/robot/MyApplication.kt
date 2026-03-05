@@ -1,5 +1,3 @@
-
-
 package com.hyun.robot
 
 import android.annotation.SuppressLint
@@ -15,6 +13,7 @@ import com.ficat.easyble.BleDevice
 import com.hyun.robot.service.BluetoothService
 import com.hyun.robot.ui.DeviceData
 import com.hyun.robot.ui.NetWorkChangedData
+import com.hyun.robot.utils.BleManagerDevice
 import com.hyun.robot.utils.CrashHandler
 import com.hyun.robot.utils.RobotBleManager
 import com.hyun.robot.utils.WifiAutoConnector
@@ -58,6 +57,18 @@ class MyApplication: Application() {
         CrashHandler.getInstance().init(this)
         bleManager = RobotBleManager.getInstance(applicationContext)
         wifiAutoConnector = WifiAutoConnector(applicationContext)
+        
+        // Add demo Tank Robot for testing if not already present
+        val demoRobot = BleManagerDevice.BluetoothManagerDevice().apply {
+            robotName = "Tank Test Robot"
+            name = "Tank Test Robot"
+            address = "00:11:22:33:44:55"
+            connState = 1
+        }
+        if (bleManager.pairedDevices.none { it.address == demoRobot.address }) {
+            bleManager.pairedDevices.add(demoRobot)
+        }
+
         val serviceIntent = Intent(this, BluetoothService::class.java)
         try {
             bindService(serviceIntent, object : ServiceConnection {

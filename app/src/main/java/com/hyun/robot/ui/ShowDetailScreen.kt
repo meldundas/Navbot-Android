@@ -350,8 +350,6 @@ fun ShowDetailScreen(content: DeviceDetailActivity) {
             content.LoadingAlertConnectingDialog(
                 isConnecting = showSplash, 
                 loadingText = loadingText,
-                background = Color.White,
-                color = Color.Black,
                 onTimeout = { showSplash = false }
             )
             toConnectDevice(content)

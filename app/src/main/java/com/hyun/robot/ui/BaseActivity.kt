@@ -129,7 +129,7 @@ open class BaseActivity : ComponentActivity(){
         }
 
         LaunchedEffect(Unit) {
-            delay(100)
+            delay(1500) 
             onTimeout()
         }
 
@@ -169,6 +169,7 @@ open class BaseActivity : ComponentActivity(){
                         modifier = Modifier.size(16.dp)
                     )
                     Spacer(modifier = Modifier.width(8.dp))
+                    @Suppress("DEPRECATION")
                     Text(
                         text = loadingText,
                         fontSize = 16.sp,
@@ -177,6 +178,7 @@ open class BaseActivity : ComponentActivity(){
                     )
                     Spacer(modifier = Modifier.width(4.dp))
                     repeat(dotCount) {
+                        @Suppress("DEPRECATION")
                         Text(
                             text = ".",
                             color = color,
@@ -185,13 +187,13 @@ open class BaseActivity : ComponentActivity(){
                     }
                 }
             }
-            LaunchedEffect(Unit) {
-                while (isConnecting) {
-                    delay(500)
-                    dotCount = if (dotCount < 3) dotCount + 1 else 1
+            LaunchedEffect(isConnecting) {
+                if (isConnecting) {
+                    while (true) {
+                        delay(500)
+                        dotCount = if (dotCount < 3) dotCount + 1 else 1
+                    }
                 }
-                delay(5000)
-                onTimeout()
             }
         }
     }
@@ -214,7 +216,7 @@ open class BaseActivity : ComponentActivity(){
                 Surface(
                     shape = RoundedCornerShape(16.dp),
                     color = background,
-                    tonalElevation = 8.dp,
+                    shadowElevation = 8.dp,
                     modifier = Modifier
                         .wrapContentSize()
                         .padding(16.dp)
@@ -251,11 +253,11 @@ open class BaseActivity : ComponentActivity(){
             LaunchedEffect(isConnecting) {
                 if (isConnecting) {
                     val startTime = System.currentTimeMillis()
-                    while (isConnecting) {
-                        delay(20000)
+                    while (true) {
+                        delay(500)
                         dotCount = if (dotCount < 3) dotCount + 1 else 1
 
-                        if (System.currentTimeMillis() - startTime > 5000) {
+                        if (System.currentTimeMillis() - startTime > 10000) {
                             onTimeout()
                             break
                         }
