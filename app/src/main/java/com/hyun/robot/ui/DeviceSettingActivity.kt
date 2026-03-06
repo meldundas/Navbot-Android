@@ -22,51 +22,54 @@ import com.hyun.robot.utils.BleManagerDevice
 class DeviceSettingActivity : BaseActivity() {
     private var deviceAddress = ""
     private var deviceName = ""
-    lateinit var device: BleManagerDevice.BluetoothManagerDevice
+    private var device: BleManagerDevice.BluetoothManagerDevice? = null
+
     @RequiresApi(Build.VERSION_CODES.TIRAMISU)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_FULLSCREEN
         actionBar?.hide()
-        deviceAddress = intent.getStringExtra("DEVICE_ADDRESS").toString()
-        deviceName = intent.getStringExtra("DEVICE_NAME").toString()
+        deviceAddress = intent.getStringExtra("DEVICE_ADDRESS") ?: ""
+        deviceName = intent.getStringExtra("DEVICE_NAME") ?: ""
 
-        val deviceInfo = intent.getParcelableExtra<Parcelable>("DEVICE") as? BluetoothManagerDeviceInfo
+        val deviceInfo = intent.getParcelableExtra<BluetoothManagerDeviceInfo>("DEVICE", BluetoothManagerDeviceInfo::class.java)
         deviceInfo?.let {
-            device = BleManagerDevice.BluetoothManagerDevice()
-            device.name = deviceInfo.name
-            device.robotName = deviceInfo.robotName
-            device.address = deviceInfo.address
-            device.connState = device.connState
+            val d = BleManagerDevice.BluetoothManagerDevice()
+            d.name = it.name
+            d.robotName = it.robotName
+            d.address = it.address
+            d.connState = it.connState
+            device = d
+        } ?: run {
+            // Fallback if parcelable fails
+            val d = BleManagerDevice.BluetoothManagerDevice()
+            d.name = deviceName
+            d.address = deviceAddress
+            device = d
         }
+
         setContent {
             RobotTheme {
-                // A surface container using the 'background' color from the theme
                 Surface(
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background
                 ) {
-
                     var showSplash by remember { mutableStateOf(true) }
                     if (showSplash) {
                         LoadingScreen(onTimeout = { showSplash = false })
                     } else {
-                        DeviceSettingScreen(this,device)
-                        showSplash = false
+                        device?.let {
+                            DeviceSettingScreen(this, it)
+                        }
                     }
                 }
             }
         }
     }
 
-    @Deprecated("This method has been deprecated in favor of using the\n      {@link OnBackPressedDispatcher} via {@link #getOnBackPressedDispatcher()}.\n      The OnBackPressedDispatcher controls how back button events are dispatched\n      to one or more {@link OnBackPressedCallback} objects.")
     override fun onBackPressed() {
         val intent = Intent(this, MainActivity::class.java)
-        val bundle = Bundle()
-        ContextCompat.startActivity(this, intent, bundle)
+        startActivity(intent)
         super.onBackPressed()
     }
-
 }
-
-

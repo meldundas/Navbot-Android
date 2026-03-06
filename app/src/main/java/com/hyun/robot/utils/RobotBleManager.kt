@@ -1,12 +1,11 @@
 package com.hyun.robot.utils
 
-import DeviceDisconnectResponse
-import DeviceInfoResponse
-import DeviceStatusResponse
-import EmojiListResponse
-import NetWorkChangedResponse
+import com.hyun.robot.ui.DeviceDisconnectResponse
+import com.hyun.robot.ui.DeviceInfoResponse
+import com.hyun.robot.ui.DeviceStatusResponse
+import com.hyun.robot.ui.EmojiListResponse
+import com.hyun.robot.ui.NetWorkChangedResponse
 import android.annotation.SuppressLint
-import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothGatt
 import android.bluetooth.BluetoothGattCharacteristic
@@ -15,32 +14,25 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
-import android.net.ConnectivityManager
-import android.net.Network
-import android.net.NetworkCapabilities
-import android.net.NetworkRequest
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
-import android.widget.Toast
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.core.content.IntentCompat
+import androidx.core.content.edit
 import com.ficat.easyble.BleDevice
 import com.ficat.easyble.BleManager
 import com.ficat.easyble.gatt.BleHandlerThread
 import com.ficat.easyble.gatt.callback.BleCallback
 import com.ficat.easyble.gatt.callback.BleConnectCallback
 import com.ficat.easyble.gatt.callback.BleNotifyCallback
-import com.ficat.easyble.gatt.callback.BleReadCallback
 import com.ficat.easyble.gatt.callback.BleWriteCallback
 import com.ficat.easyble.scan.BleScanCallback
 import com.google.gson.Gson
 import com.google.gson.GsonBuilder
-import com.hyun.robot.MyApplication
 import com.hyun.robot.R
 import com.hyun.robot.ui.DeviceData
 import com.hyun.robot.ui.DeviceResponse
@@ -52,7 +44,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import org.greenrobot.eventbus.EventBus
 import org.json.JSONObject
@@ -102,7 +93,25 @@ class RobotBleManager private constructor(context: Context) {
 
     var deviceInfoArray = mutableListOf<ByteArray>()
 
-    private data class CommandItem(val data: ByteArray, var attempts: Int = 0)
+    private data class CommandItem(val data: ByteArray, var attempts: Int = 0) {
+        override fun equals(other: Any?): Boolean {
+            if (this === other) return true
+            if (javaClass != other?.javaClass) return false
+
+            other as CommandItem
+
+            if (!data.contentEquals(other.data)) return false
+            if (attempts != other.attempts) return false
+
+            return true
+        }
+
+        override fun hashCode(): Int {
+            var result = data.contentHashCode()
+            result = 31 * result + attempts
+            return result
+        }
+    }
 
     private val sendDataCallback = object : BleWriteCallback {
         override fun onFailure(failureCode: Int, info: String?, device: BleDevice?) {
@@ -153,7 +162,7 @@ class RobotBleManager private constructor(context: Context) {
             val deviceStrings = persistedDevices.map { dev ->
                 Gson().toJson(dev)
             }.toSet()
-            prefs.edit().putStringSet("PERSISTED_DEVICES_NAVBOT", deviceStrings).apply()
+            prefs.edit { putStringSet("PERSISTED_DEVICES_NAVBOT", deviceStrings) }
         }
     }
 
@@ -193,7 +202,7 @@ class RobotBleManager private constructor(context: Context) {
             initBleManager()
             val deiceFilterName = try {
                 context.resources.getString(R.string.deice_filter_name)
-            } catch (e: Exception) {
+            } catch (_: Exception) {
                 ""
             }
             scanCallback = object : BleScanCallback {
@@ -256,7 +265,7 @@ class RobotBleManager private constructor(context: Context) {
 
             val list: List<BleDevice> = try {
                 bleManager.connectedDevices
-            } catch (e: Exception) {
+            } catch (_: Exception) {
                 emptyList()
             }
             persistedDevices.forEach { dev ->
@@ -360,7 +369,7 @@ class RobotBleManager private constructor(context: Context) {
                                 Handler(Looper.getMainLooper()).postDelayed({
                                     val gatt = try {
                                         bleManager.getBluetoothGatt(bleDevice.address)
-                                    } catch (e: Exception) {
+                                    } catch (_: Exception) {
                                         null
                                     }
 
@@ -443,7 +452,7 @@ class RobotBleManager private constructor(context: Context) {
                     }, BleHandlerThread("connectToDevice"))
                 }, 400)
             }
-        } catch (e: Exception) {
+        } catch (_: Exception) {
             isConnecting = false
         }
     }
@@ -466,11 +475,11 @@ class RobotBleManager private constructor(context: Context) {
                     override fun onDisconnected(info: String?, status: Int, device: BleDevice?) {}
                 })
             }
-        } catch (e: Exception) {}
+        } catch (_: Exception) {}
     }
 
     private fun bleDeviceIsConnected(address: String): Boolean {
-        return try { bleManager.isConnected(address) } catch (e: Exception) { false }
+        return try { bleManager.isConnected(address) } catch (_: Exception) { false }
     }
 
     fun setNotify(mCurrentDevice: BleDevice?) {
@@ -503,7 +512,7 @@ class RobotBleManager private constructor(context: Context) {
                                                 }
                                             }
                                         }
-                                    } catch (e: Exception) {} finally {
+                                    } catch (_: Exception) {} finally {
                                         deviceInfoArray = mutableListOf()
                                     }
                                 }
@@ -514,12 +523,17 @@ class RobotBleManager private constructor(context: Context) {
                     }
                     override fun onNotifySuccess(notifySuccessUuid: String?, device: BleDevice?) {}
                 })
-            } catch (e: Exception) {}
+            } catch (_: Exception) {}
         }
     }
 
     fun sendCommand(command: ByteArray) {
-        sendCommand(listOf(command))
+        if (command.size > 2 && command[2] == 0x00.toByte()) {
+            // Maneuver command: clear queue of older movements to prevent lag
+            commandQueue.removeIf { it.data.size > 2 && it.data[2] == 0x00.toByte() }
+        }
+        commandQueue.offer(CommandItem(command))
+        processQueue()
     }
 
     fun sendCommand(commandList: List<ByteArray>) {
@@ -547,7 +561,7 @@ class RobotBleManager private constructor(context: Context) {
                         try {
                             val deferred = CompletableDeferred<Boolean>()
                             synchronized(pendingLock) { pendingNotify = deferred }
-                            delay(100)
+                            
                             val device = mCurrentDevice
                             if (device == null || !bleDeviceIsConnected(device.address)) {
                                 item.attempts = attempt
@@ -558,21 +572,24 @@ class RobotBleManager private constructor(context: Context) {
                                 override fun onFailure(failureCode: Int, info: String?, device: BleDevice?) { completePending(false) }
                                 override fun onWriteSuccess(justWrite: ByteArray?, device: BleDevice?) {
                                     justWrite?.let { jw -> sendDataCallback.onWriteSuccess(jw, device) }
+                                    // High-frequency commands shouldn't wait for round-trip notifications
+                                    completePending(true)
                                 }
                             })
                             // Add timeout to prevent hanging if no notification received
-                            val result = withTimeoutOrNull(2000) { deferred.await() } ?: false
-                            if (result) done = true
+                            val result = withTimeoutOrNull(200) { deferred.await() } ?: false
+                            done = if (result) true
                             else {
                                 attempt++
-                                if (attempt < maxRetryCount) continue else done = true
+                                attempt >= maxRetryCount
                             }
-                        } catch (e: Exception) {
+                        } catch (_: Exception) {
                             attempt++
                             if (attempt >= maxRetryCount) done = true
                         } finally {
                             synchronized(pendingLock) { pendingNotify = null }
                         }
+                        delay(10) // Gap between packets for stability
                     }
                 }
             } finally {
@@ -592,7 +609,7 @@ class RobotBleManager private constructor(context: Context) {
         bleManagerDevice.device = bluetoothManagerDevice
         persistedDevices.add(bleManagerDevice)
         val jsonSet = persistedDevices.map { dev -> gson.toJson(dev) }.toSet()
-        prefs.edit().putStringSet("PERSISTED_DEVICES_NAVBOT", jsonSet).apply()
+        prefs.edit { putStringSet("PERSISTED_DEVICES_NAVBOT", jsonSet) }
     }
 
     fun updateDeviceName(device: BleManagerDevice.BluetoothManagerDevice, name: String) {
@@ -609,7 +626,7 @@ class RobotBleManager private constructor(context: Context) {
         pairedDevices.find { it.address == mac }?.robotName = name
         
         val deviceStrings = persistedDevices.map { dev -> Gson().toJson(dev) }.toSet()
-        prefs.edit().putStringSet("PERSISTED_DEVICES_NAVBOT", deviceStrings).apply()
+        prefs.edit { putStringSet("PERSISTED_DEVICES_NAVBOT", deviceStrings) }
     }
 
     private fun writeData(device: BleDevice, data: ByteArray, callback: BleWriteCallback) {
@@ -631,7 +648,7 @@ class RobotBleManager private constructor(context: Context) {
             val end = payload.lastIndexOf('}'.code.toByte()).takeIf { it >= 0 } ?: (payload.size - 1)
             val core = if (end >= start) payload.copyOfRange(start, end + 1) else payload
             return JSONObject(core.toString(Charsets.UTF_8))
-        } catch (e: Exception) {
+        } catch (_: Exception) {
             return JSONObject("""{"type":"error"}""")
         }
     }
@@ -649,7 +666,7 @@ class RobotBleManager private constructor(context: Context) {
     private fun checkDeviceBondStatus(mac: String, context: Context, bondStatusCallback: (Boolean) -> Unit) {
         val bluetoothManager = context.getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager
         val bluetoothAdapter = bluetoothManager.adapter
-        val device = try { bluetoothAdapter.getRemoteDevice(mac) } catch(e: Exception) { null }
+        val device = try { bluetoothAdapter.getRemoteDevice(mac) } catch(_: Exception) { null }
         
         if (device == null) {
             bondStatusCallback(false)
@@ -695,7 +712,7 @@ class RobotBleManager private constructor(context: Context) {
                 try { context.unregisterReceiver(bondReceiver) } catch (_: Exception) {}
                 bondStatusCallback(false)
             }
-        } catch (e: Exception) {
+        } catch (_: Exception) {
             try { context.unregisterReceiver(bondReceiver) } catch (_: Exception) {}
             bondStatusCallback(false)
         }

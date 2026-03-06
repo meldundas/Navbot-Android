@@ -2,6 +2,7 @@ plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
+    id("org.jetbrains.kotlin.plugin.parcelize")
 }
 
 android {
@@ -21,7 +22,8 @@ android {
         }
     }
 
-    // Modern way to customize APK naming without using deprecated applicationVariants
+    // Fixed and safe way to customize APK naming for AGP 8.x+
+    @Suppress("UnstableApiUsage")
     androidComponents {
         onVariants { variant ->
             variant.outputs.forEach { output ->
@@ -41,17 +43,26 @@ android {
             )
         }
     }
+    
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_1_8
         targetCompatibility = JavaVersion.VERSION_1_8
     }
-    kotlinOptions {
-        jvmTarget = "1.8"
+    
+    // Modern Kotlin compiler configuration (Replaces kotlinOptions)
+    @Suppress("UnstableApiUsage")
+    kotlin {
+        compilerOptions {
+            jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_1_8)
+            freeCompilerArgs.add("-Xopt-in=kotlin.RequiresOptIn")
+        }
     }
+
     buildFeatures {
         compose = true
         viewBinding = true
     }
+    
     packaging {
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
@@ -76,6 +87,9 @@ dependencies {
     implementation("androidx.navigation:navigation-ui-ktx:2.8.2")
     implementation("com.google.firebase:firebase-firestore-ktx:25.1.1")
     
+    // Fix for Failed to resolve: androidx.tracing:tracing:1.1.0
+    implementation("androidx.tracing:tracing:1.3.0")
+    
     testImplementation("junit:junit:4.13.2")
     androidTestImplementation("androidx.test.ext:junit:1.2.1")
     androidTestImplementation("androidx.test.espresso:espresso-core:3.6.1")
@@ -87,7 +101,6 @@ dependencies {
     implementation("com.github.Ficat:EasyBle:3.0.1")
     implementation("com.google.code.gson:gson:2.11.0")
     implementation("com.github.getActivity:XXPermissions:28.0")
-    implementation("org.jetbrains.kotlin:kotlin-parcelize-runtime:2.0.21")
     implementation("io.coil-kt:coil-compose:2.7.0")
     implementation("io.coil-kt:coil-gif:2.7.0")
     implementation("org.greenrobot:eventbus:3.3.1")

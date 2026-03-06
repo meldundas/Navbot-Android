@@ -60,6 +60,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -123,11 +124,28 @@ private lateinit var activity: DeviceDetailActivity
 private var detaildevice: BleManagerDevice.BluetoothManagerDevice? = null
 private var robotDeviceType = 1
 private var isBluetoothDevice = true
-private var serviceUrl = "wss://hub.navbot.com/ws/"
 private lateinit var webSocketManager: WebSocketManager
 private var isReady = false
-private const val timeoutMillis: Long = 10000
-private val handler = Handler(Looper.getMainLooper())
+
+fun sendBleSettingData() {
+    if(robotDeviceType == 1 ) {
+        if(isBluetoothDevice) {
+            MyApplication.bleManager.sendCommand(
+                BleCommand.getBleCommand(
+                    height = baseHeight,
+                    roll = roll,
+                    linearH = linearVel,
+                    linearW = linearVel,
+                    angular = angularVel,
+                    stable = stableStatus,
+                )
+            )
+        }else{
+            val jsonObject = JSONObject("""{"roll":$roll,"height":$baseHeight,"linear":$linearVel,"angular":$angularVel,"stable":$stableStatus,"joy_y":0,"joyY":0}""")
+            webSocketManager.sendMessage(jsonObject.toString())
+        }
+    }
+}
 
 @SuppressLint("InvalidColorHexValue", "AutoboxingStateCreation")
 @OptIn(ExperimentalMaterial3Api::class)
@@ -146,21 +164,19 @@ fun DeviceDetailScreen(
     var showSplash by remember { mutableStateOf(true) }
     val image = painterResource(R.drawable.bg_detail)
     var gotoHome by remember { mutableStateOf(false) }
-    var deviceName by remember {  mutableStateOf(detaildevice?.robotName?.takeIf { it.isNotBlank() } ?: detaildevice?.name ?: "")}
+    val deviceName by remember {  mutableStateOf(detaildevice?.robotName?.takeIf { it.isNotBlank() } ?: detaildevice?.name ?: "")}
     var loadingText by remember { mutableStateOf("Connecting") }
     var isConnectDevice by remember { mutableStateOf(false) }
     var showExpressionModal by remember { mutableStateOf(false) }
     var level by remember { mutableIntStateOf(0) }
-    var isConnected by remember { mutableStateOf(true) }
-    var emojiList = remember { mutableStateListOf<String>() }
+    val emojiList = remember { mutableStateListOf<String>() }
     var isToggleOn by remember { mutableStateOf(false) }
-    var showLoading by remember { mutableStateOf(true) }
     var isToggleReady by remember { mutableStateOf(false) }
     var showRetry by remember { mutableStateOf(false) }
     isBluetoothDevice = !isWifi
     val imageLoader = ImageLoader.Builder(content).components { add(GifDecoder.Factory()) }.build()
-    var emojiDefaultImg by remember { mutableStateOf(R.drawable.ic_default_emoji) }
-    var batteryCallback  = object :MyApplication.BleInfoCallback{
+    val emojiDefaultImg by remember { mutableStateOf(R.drawable.ic_default_emoji) }
+    val batteryCallback  = object :MyApplication.BleInfoCallback{
         override fun onSuccess() {
             level = MyApplication.deviceInfo?.battery_level?.toInt() ?:0
         }
@@ -182,7 +198,6 @@ fun DeviceDetailScreen(
     if(!emojiListEvent.isNullOrEmpty()){
         deviceViewModel.clearEmojiListEvent()
         showSplash = false
-        showLoading = false
         isToggleOn = true
         emojiList.clear()
         if (MyApplication.emojiList.isNotEmpty()) { emojiList.addAll(MyApplication.emojiList) }
@@ -198,7 +213,6 @@ fun DeviceDetailScreen(
     }
     robotDeviceType = robotType
     level = MyApplication.deviceInfo?.battery_level?.toInt() ?: 0
-    showLoading = true
 
     connectCallback = object : BleConnectCallback {
         override fun onFailure(
@@ -206,14 +220,11 @@ fun DeviceDetailScreen(
             info: String?,
             device: BleDevice?
         ) {
-            showLoading = false
-
             MyApplication.bleManager.mCurrentDevice = null
             connectCount++
             showSplash = false
             isConnectDevice = false
             isToggleOn = false
-            isConnected = false
         }
 
         override fun onStart(
@@ -226,8 +237,6 @@ fun DeviceDetailScreen(
         }
 
         override fun onConnected(device: BleDevice?) {
-            showLoading = false
-
             if (device != null) {
                 MyApplication.currentDevice = device
                 MyApplication.bleManager.connectingDevice = MyApplication.currentDevice?.bluetoothDevice
@@ -256,7 +265,6 @@ fun DeviceDetailScreen(
         MyApplication.bluetoothService?.getEmojiListCallback(object:MyApplication.BleInfoCallback{
             override fun onSuccess() {
                 showSplash = false
-                showLoading = false
                 isToggleOn = true
                 emojiList.clear()
                 if (MyApplication.emojiList.isNotEmpty()) { emojiList.addAll(MyApplication.emojiList) }
@@ -264,7 +272,6 @@ fun DeviceDetailScreen(
 
             override fun onError(device: BleDevice?) {
                 showSplash = false
-                showLoading = false
                 isToggleOn = true
                 emojiList.clear()
             }
@@ -441,7 +448,7 @@ fun DeviceDetailScreen(
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 modifier = Modifier.fillMaxSize()
                             ) {
-                                VerticalSliderView("Base Height", "mm", 0.0f, 53, 32, true,isToggleOn)
+                                VerticalSliderView("Base Height", "mm", 0.0f, 53, 32, true)
                             }
                         }
                         Box(
@@ -456,7 +463,7 @@ fun DeviceDetailScreen(
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 modifier = Modifier.fillMaxSize()
                             ) {
-                                VerticalSliderView("roll", "°", 0.5f, 60, -30, true,isToggleOn)
+                                VerticalSliderView("roll", "°", 0.5f, 60, -30, true)
                             }
                         }
 
@@ -472,7 +479,7 @@ fun DeviceDetailScreen(
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 modifier = Modifier.fillMaxSize()
                             ) {
-                                VerticalSliderView("Linear Vel", "mm/s", 0.75f, 400, -200, true,isToggleOn)
+                                VerticalSliderView("Linear Vel", "mm/s", 0.75f, 400, -200, true)
                             }
                         }
                         Box(
@@ -487,7 +494,7 @@ fun DeviceDetailScreen(
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 modifier = Modifier.fillMaxSize()
                             ) {
-                                VerticalSliderView("Angular Vel", "°/s", 0.75f, 200, -100, true,isToggleOn)
+                                VerticalSliderView("Angular Vel", "°/s", 0.75f, 200, -100, true)
                             }
                         }
                         Column(horizontalAlignment = Alignment.End) {
@@ -504,7 +511,7 @@ fun DeviceDetailScreen(
                             ) {
                                 IconButton(
                                     onClick = {
-                                        var isConnectWifiOrBluetooth = MyApplication.bleManager.bleManager.isConnected(detaildevice?.address)
+                                        val isConnectWifiOrBluetooth = MyApplication.bleManager.bleManager.isConnected(detaildevice?.address)
                                         if (isReady && isConnectWifiOrBluetooth
                                         ) {
                                             showExpressionModal = true
@@ -555,10 +562,10 @@ fun DeviceDetailScreen(
                             ) {
                                 IconButton(
                                     onClick = {
-                                        var isConnectWifiOrBluetooth = MyApplication.bleManager.bleManager.isConnected(detaildevice?.address)
+                                        val isConnectWifiOrBluetooth = MyApplication.bleManager.bleManager.isConnected(detaildevice?.address)
                                         if (!isReady) {
                                             showToast("Please turn on the ‘ROBOT GO’ button first.")
-                                        } else if (isReady && isConnectWifiOrBluetooth) {
+                                        } else if (isConnectWifiOrBluetooth) {
                                             Handler(Looper.getMainLooper()).postDelayed(
                                                 {
                                                     sendBleJumpDataLocal()
@@ -566,9 +573,7 @@ fun DeviceDetailScreen(
                                                 100
                                             )
                                         } else {
-                                            if (isReady) {
-                                                showRetry = true
-                                            }
+                                            showRetry = true
                                         }
                                     },
                                     modifier = Modifier
@@ -610,7 +615,6 @@ fun DeviceDetailScreen(
                 getEmojiList()
             }else{
                 showSplash = false
-                showLoading = false
                 isToggleOn = true
             }
             isConnectDevice = true
@@ -618,16 +622,16 @@ fun DeviceDetailScreen(
     }
 
     if (showExpressionModal) {
-        if(emojiList.size > 0) {
+        if(emojiList.isNotEmpty()) {
             EmotionWithImageScreen(content,emojiList, onDismiss = {
                 showExpressionModal = false
             })
         }else{
             showExpressionModal = false
             activity.LoadingAlertConnectingDialog(
-                isConnecting = showExpressionModal,
+                isConnecting = false,
                 loadingText = "loading",
-                onTimeout = { showExpressionModal = false })
+                onTimeout = { })
             getEmojiList()
         }
     }
@@ -636,12 +640,10 @@ fun DeviceDetailScreen(
         ShowReTryModal(onDismiss = {
             if (it) {
                 if (!MyApplication.bleManager.bleManager.isConnected(detaildevice?.address)) {
-                    showLoading = true
                     isToggleOn = false
                     isConnectDevice = false
                     toConnectDevice()
                 } else {
-                    showLoading = false
                     isToggleOn = true
                     isConnectDevice = true
                 }
@@ -895,18 +897,6 @@ fun EmotionSelector(
     }
 }
 
-/**
- * Remove the suffix from the file name list and convert it to a JSON byte array
- * @param fileNames List<String>A list of file names, such as ["a.bin", "b.bin", "asd. bin"]
- * @return ByteArray A JSON formatted byte array, such as ["a", "b", "asd"]
- */
-fun fileNamesToJsonByteArray(fileNames: List<String>): ByteArray {
-    val namesWithoutExt = fileNames.map { it.substringBeforeLast('.') }
-    val jsonArray = JSONArray(namesWithoutExt)
-    val jsonString = jsonArray.toString()
-    return jsonString.toByteArray(Charsets.UTF_8)
-}
-
 //emoji list
 @Composable
 fun EmotionWithImageScreen(context: Context,emojiList:List<String>,onDismiss: (Any?) -> Unit) {
@@ -1031,74 +1021,40 @@ fun EmotionWithImageScreen(context: Context,emojiList:List<String>,onDismiss: (A
         }
     }
 }
-fun Byte.HextoString(): String {
-    return String.format("%02X", this)
-}
-fun mapToRange(value: Int, inMin: Int = 0, inMax: Int = 255, outMin: Int = -100, outMax: Int = 100): Int {
-    return ((value - inMin) * (outMax - outMin) / (inMax - inMin) + outMin)
-}
 
 //send command position x and y
-private fun sendBleJoyXYData() {
-    if(robotDeviceType == 1 ) {
-        if (isBluetoothDevice) {
-            MyApplication.bleManager.sendCommand(
-                BleCommand.getBleCommand(
-                    height = baseHeight,
-                    roll = roll,
-                    linearH = linearVel,
-                    linearW = linearVel,
-                    angular = angularVel,
-                    stable = stableStatus,
-                    joyX = joyX,
-                    joyY = joyY
+private fun sendJoystickData(direction: Offset) {
+
+    joyX = direction.x.toInt().toByte()
+    joyY = direction.y.toInt().toByte()
+
+    if (MyApplication.bleManager.bleManager.isConnected(detaildevice?.address)) {
+        Log.d(
+            "sendBleJoyXYData",
+            "BleDevice Data Response to 中心 : \"joyX\": $joyX , \"joyY\": $joyY"
+        )
+        if(robotDeviceType == 1 ) {
+            if (isBluetoothDevice) {
+                MyApplication.bleManager.sendCommand(
+                    BleCommand.getBleCommand(
+                        height = baseHeight,
+                        roll = roll,
+                        linearH = linearVel,
+                        linearW = linearVel,
+                        angular = angularVel,
+                        stable = stableStatus,
+                        joyX =  direction.x.toInt().toByte(),
+                        joyY =  direction.y.toInt().toByte()
+                    )
                 )
-            )
-        } else {
-            val jsonObject = JSONObject("""{"roll":$roll,"height":$baseHeight,"linear":$linearVel,"angular":$angularVel,"stable":$stableStatus,"joy_x":$joyX,"joyY":$joyY}""")
-            webSocketManager.sendMessage(jsonObject.toString())
+            } else {
+                val jsonObject = JSONObject("""{"roll":$roll,"height":$baseHeight,"linear":$linearVel,"angular":$angularVel,"stable":$stableStatus,"joy_x":$joyX,"joyY":$joyY}""")
+                webSocketManager.sendMessage(jsonObject.toString())
+            }
         }
-    }
-}
 
-fun getDirection(x: Int, y: Int): String {
-    val deadZone = 10
-
-    if (kotlin.math.abs(x) < deadZone && kotlin.math.abs(y) < deadZone) {
-        return "中心"
-    }
-
-    return when {
-        x > deadZone && y > deadZone -> "右上"
-        x > deadZone && y < -deadZone -> "右下"
-        x < -deadZone && y > deadZone -> "左上"
-        x < -deadZone && y < -deadZone -> "左下"
-        x > deadZone -> "右"
-        x < -deadZone -> "左"
-        y > deadZone -> "上"
-        y < -deadZone -> "下"
-        else -> "中心"
-    }
-}
-
-//send command base info(heiht...)
-fun sendBleSettingDataLocal() {
-    if(robotDeviceType == 1 ) {
-        if(isBluetoothDevice) {
-            MyApplication.bleManager.sendCommand(
-                BleCommand.getBleCommand(
-                    height = baseHeight,
-                    roll = roll,
-                    linearH = linearVel,
-                    linearW = linearVel,
-                    angular = angularVel,
-                    stable = stableStatus,
-                )
-            )
-        }else{
-            val jsonObject = JSONObject("""{"roll":$roll,"height":$baseHeight,"linear":$linearVel,"angular":$angularVel,"stable":$stableStatus,"joy_y":0,"joyY":0}""")
-            webSocketManager.sendMessage(jsonObject.toString())
-        }
+    } else {
+        toConnectDevice()
     }
 }
 
@@ -1202,15 +1158,13 @@ fun VerticalSliderView(
     baseVolume: Float,
     verticalPlusValue: Int,
     verticalAddValue: Int,
-    canDrag: Boolean,
-    isToggleOnStatus: Boolean,
+    canDrag: Boolean
     ) {
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier.fillMaxSize()
     ) {
         var volume by remember { mutableFloatStateOf(baseVolume) }
-        var isToggleOn by remember { mutableStateOf(isToggleOnStatus) }
 
         VerticalSlider(
             initialProgress = volume,
@@ -1219,16 +1173,13 @@ fun VerticalSliderView(
                     showToast("Please turn on the ‘ROBOT GO’ button first.")
                 }else{
                     volume = it
-                    if(verticalName == "Base Height") {
-                        baseHeight = BleCommand.intToUnsignedByte((volume * verticalPlusValue + verticalAddValue).toInt())
-                    }else if(verticalName == "roll"){
-                        roll = BleCommand.intToUnsignedByte((volume * verticalPlusValue + verticalAddValue).toInt())
-                    }else if(verticalName == "Linear Vel"){
-                        linearVel = BleCommand.intToUnsignedByte((volume * verticalPlusValue + verticalAddValue).toInt())
-                    }else if(verticalName == "Angular Vel"){
-                        angularVel = BleCommand.intToUnsignedByte((volume * verticalPlusValue + verticalAddValue).toInt())
+                    when (verticalName) {
+                        "Base Height" -> baseHeight = BleCommand.intToUnsignedByte((volume * verticalPlusValue + verticalAddValue).toInt())
+                        "roll" -> roll = BleCommand.intToUnsignedByte((volume * verticalPlusValue + verticalAddValue).toInt())
+                        "Linear Vel" -> linearVel = BleCommand.intToUnsignedByte((volume * verticalPlusValue + verticalAddValue).toInt())
+                        "Angular Vel" -> angularVel = BleCommand.intToUnsignedByte((volume * verticalPlusValue + verticalAddValue).toInt())
                     }
-                    sendBleSettingDataLocal()
+                    sendBleSettingData()
                 }
             },
             canDrag = canDrag
@@ -1282,7 +1233,7 @@ private fun Offset.applyDeadZone(
     }
 }
 
-private fun Offset.withEpsilonZero(epsilon: Float = 0.5f): Offset {
+private fun Offset.withEpsilonZero(epsilon: Float = 1.0f): Offset {
     val nx = if (abs(x) < epsilon) 0f else x
     val ny = if (abs(y) < epsilon) 0f else y
     return Offset(nx, ny)
@@ -1345,7 +1296,7 @@ fun Joystick(
     var isJoystickActive by remember { mutableStateOf(false) }
     val axisDeadZone = 6f
     val epsilonZero = 1.0f
-    var lastSendTime by remember { mutableStateOf(0L) }
+    var lastSendTime by remember { mutableLongStateOf(0L) }
     val sendInterval = 80L
 
     fun positionChangeFromNormalized(normalized: Offset) {
@@ -1413,50 +1364,6 @@ fun Joystick(
                 center = finalPosition
             )
         }
-    }
-}
-
-fun Float.format(digits: Int) = "%.${digits}f".format(this)
-
-private fun Offset.normalize(): Offset {
-    val length = kotlin.math.hypot(x.toDouble(), y.toDouble()).toFloat()
-    return Offset(x / length, y / length)
-}
-
-private fun sendJoystickData(direction: Offset) {
-
-    joyX = direction.x.toInt().toByte()
-    joyY = direction.y.toInt().toByte()
-
-    if (MyApplication.bleManager.bleManager.isConnected(detaildevice?.address)) {
-        Log.d(
-            "sendBleJoyXYData",
-            "BleDevice Data Response to " +
-                    "${getDirection(direction.x.toInt(), direction.y.toInt())} : " +
-                    "\"joyX\": $joyX , \"joyY\": $joyY"
-        )
-        if(robotDeviceType == 1 ) {
-            if (isBluetoothDevice) {
-                MyApplication.bleManager.sendCommand(
-                    BleCommand.getBleCommand(
-                        height = baseHeight,
-                        roll = roll,
-                        linearH = linearVel,
-                        linearW = linearVel,
-                        angular = angularVel,
-                        stable = stableStatus,
-                        joyX =  direction.x.toInt().toByte(),
-                        joyY =  direction.y.toInt().toByte()
-                    )
-                )
-            } else {
-                val jsonObject = JSONObject("""{"roll":$roll,"height":$baseHeight,"linear":$linearVel,"angular":$angularVel,"stable":$stableStatus,"joy_x":$joyX,"joyY":$joyY}""")
-                webSocketManager.sendMessage(jsonObject.toString())
-            }
-        }
-
-    } else {
-        toConnectDevice()
     }
 }
 

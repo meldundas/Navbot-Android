@@ -4,13 +4,14 @@ import android.app.Service
 import android.content.Intent
 import android.os.Handler
 import android.os.IBinder
+import android.os.Looper
 import com.hyun.robot.MyApplication
 import com.hyun.robot.utils.BleCommand
 
 class BatteryService : Service() {
 
-    private val handler = Handler()
-    private val interval: Long = 60 * 1000 // 30 seconds in milliseconds
+    private val handler = Handler(Looper.getMainLooper())
+    private val interval: Long = 60 * 1000
 
     private val batteryCheckRunnable = object : Runnable {
         override fun run() {

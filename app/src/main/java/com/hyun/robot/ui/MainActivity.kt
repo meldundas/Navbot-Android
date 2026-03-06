@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
+import android.os.Parcelable
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
@@ -558,6 +559,13 @@ fun ShowDeviceSettingPage(device: BleManagerDevice.BluetoothManagerDevice) {
     val intent = Intent(context, DeviceSettingActivity::class.java).apply {
         putExtra("DEVICE_ADDRESS", device.address)
         putExtra("DEVICE_NAME", device.robotName ?: device.name)
+        val deviceInfo = BluetoothManagerDeviceInfo(
+            name = device.name ?: "",
+            address = device.address,
+            robotName = device.robotName ?: "",
+            connState = device.connState ?: 1
+        )
+        putExtra("DEVICE", deviceInfo as Parcelable)
     }
     LaunchedEffect(Unit) {
         context.startActivity(intent)

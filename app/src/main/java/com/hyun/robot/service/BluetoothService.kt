@@ -1,9 +1,10 @@
 package com.hyun.robot.service
 
-import DeviceDisconnectResponse
-import DeviceInfoResponse
-import DeviceStatusResponse
-import EmojiListResponse
+import com.hyun.robot.ui.DeviceDisconnectResponse
+import com.hyun.robot.ui.DeviceInfoResponse
+import com.hyun.robot.ui.DeviceStatusResponse
+import com.hyun.robot.ui.EmojiListResponse
+import com.hyun.robot.ui.NetWorkChangedResponse
 import android.annotation.SuppressLint
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -15,6 +16,7 @@ import android.os.Binder
 import android.os.Build
 import android.os.Handler
 import android.os.IBinder
+import android.os.Looper
 import android.util.Log
 import androidx.annotation.RequiresApi
 import androidx.core.app.NotificationCompat
@@ -22,7 +24,6 @@ import com.ficat.easyble.gatt.callback.BleConnectCallback
 import com.google.gson.Gson
 import com.hyun.robot.MyApplication
 import com.hyun.robot.ui.DeviceResponse
-import com.hyun.robot.ui.NetWorkChangedData
 import com.hyun.robot.ui.showToast
 import com.hyun.robot.utils.BleCommand
 import kotlinx.coroutines.CoroutineScope
@@ -41,19 +42,18 @@ data class DeviceEmojiListEvent(val type: String)
 data class DeviceDisconnectEvent(val deviceId: String)
 
 class BluetoothService : Service() {
-    private var bleInfoConnectCallback:MyApplication.BleInfoCallback? = null
-    private var showEmojiConnectCallback:MyApplication.BleInfoCallback? = null
-    private var getEmojiListConnectCallback:MyApplication.BleInfoCallback? = null
-    private var networkChangedConnectCallback:MyApplication.BleInfoCallback? = null
+    private var bleInfoConnectCallback: MyApplication.BleInfoCallback? = null
+    private var showEmojiConnectCallback: MyApplication.BleInfoCallback? = null
+    private var getEmojiListConnectCallback: MyApplication.BleInfoCallback? = null
+    private var networkChangedConnectCallback: MyApplication.BleInfoCallback? = null
     private var hasEvent = false
     private val scope = CoroutineScope(Dispatchers.Main + SupervisorJob())
-    private var deviceDetailBatteryConnectCallback:MyApplication.BleInfoCallback? = null
-    private var deviceInfoDetailBatteryConnectCallback:MyApplication.BleInfoCallback? = null
+    private var deviceDetailBatteryConnectCallback: MyApplication.BleInfoCallback? = null
 
     @SuppressLint("ServiceCast", "ForegroundServiceType")
     private fun startForegroundService() {
         val notificationChannelId = "bluetooth_channel"
-        val notificationManager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        val notificationManager = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel = NotificationChannel(
                 notificationChannelId,
@@ -106,26 +106,26 @@ class BluetoothService : Service() {
         EventBus.getDefault().unregister(this)
     }
 
-    fun setDeviceDetailBatteryCallBack(callback:MyApplication.BleInfoCallback){
+    fun setDeviceDetailBatteryCallBack(callback: MyApplication.BleInfoCallback) {
         deviceDetailBatteryConnectCallback = callback
     }
 
     //connect to device
-     fun toConnectDeviceForAddress(
-        address:String,
+    fun toConnectDeviceForAddress(
+        address: String,
         callback: BleConnectCallback
     ) {
-        if (MyApplication.bleManager.bleManager.isConnected(address)){
+        if (MyApplication.bleManager.bleManager.isConnected(address)) {
             callback.onConnected(MyApplication.currentDevice)
             showToast("Connect successfully")
-        }else {
+        } else {
             scope.launch {
                 withContext(Dispatchers.IO) {
                     try {
-                        MyApplication.bleManager.connectDevice(address, callback )
+                        MyApplication.bleManager.connectDevice(address, callback)
                         handler.post(batteryCheckRunnable)
-                    } catch (e: Exception) {
-                        callback.onFailure(-1, "Error: ${e.message}", null)
+                    } catch (_: Exception) {
+                        callback.onFailure(-1, "Error occurred", null)
                     }
                 }
             }
@@ -133,27 +133,27 @@ class BluetoothService : Service() {
     }
 
     //get device info
-     fun getDeviceInfoByCallBack(callback: MyApplication.BleInfoCallback) {
+    fun getDeviceInfoByCallBack(callback: MyApplication.BleInfoCallback) {
         scope.launch {
             delay(500)
             try {
                 val byteArrayList = BleCommand.getDeviceInfoCommand()
                 MyApplication.bleManager.sendCommand(byteArrayList)
                 bleInfoConnectCallback = callback
-            } catch (e: Exception) {
+            } catch (_: Exception) {
                 callback.onError(null)
             }
         }
     }
 
-    fun showEmoji(fileName:String,time:Int,callback: MyApplication.BleInfoCallback) {
+    fun showEmoji(fileName: String, time: Int, callback: MyApplication.BleInfoCallback) {
         scope.launch {
             delay(500)
             try {
-                val byteArrayList = BleCommand.showExpression(fileName,time)
+                val byteArrayList = BleCommand.showExpression(fileName, time)
                 MyApplication.bleManager.sendCommand(byteArrayList)
                 showEmojiConnectCallback = callback
-            } catch (e: Exception) {
+            } catch (_: Exception) {
                 callback.onError(null)
             }
         }
@@ -166,7 +166,7 @@ class BluetoothService : Service() {
                 val byteArrayList = BleCommand.getExpression()
                 MyApplication.bleManager.sendCommand(byteArrayList)
                 getEmojiListConnectCallback = callback
-            } catch (e: Exception) {
+            } catch (_: Exception) {
                 callback.onError(null)
             }
         }
@@ -222,11 +222,11 @@ class BluetoothService : Service() {
 
     //device status response
     @Subscribe(threadMode = ThreadMode.MAIN, sticky = true)
-    fun onNetWorkChangedResponse(event: NetWorkChangedData) {
-        MyApplication.netWorkChangedData = event
+    fun onNetWorkChangedResponse(event: NetWorkChangedResponse) {
+        MyApplication.netWorkChangedData = event.data
         networkChangedConnectCallback?.onSuccess()
         val gson = Gson()
-        Log.d("EventBus", "onNetWorkChangedResponse BleDevice Data Response: ${gson.toJson(event)}")
+        Log.d("EventBus", "onNetWorkChangedResponse BleDevice Data Response: ${gson.toJson(event.data)}")
     }
 
     //device status response
@@ -236,7 +236,7 @@ class BluetoothService : Service() {
         Log.d("EventBus", "onDeviceStatusResponse BleDevice Data Response: ${gson.toJson(event)}")
     }
 
-    private val handler = Handler()
+    private val handler = Handler(Looper.getMainLooper())
     private val interval: Long = 60 * 1000 // 60 seconds in milliseconds
 
     private val batteryCheckRunnable = object : Runnable {
