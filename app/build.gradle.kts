@@ -1,6 +1,5 @@
 plugins {
     id("com.android.application")
-    id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
     id("org.jetbrains.kotlin.plugin.parcelize")
 }
@@ -22,18 +21,6 @@ android {
         }
     }
 
-    // Fixed and safe way to customize APK naming for AGP 8.x+
-    @Suppress("UnstableApiUsage")
-    androidComponents {
-        onVariants { variant ->
-            variant.outputs.forEach { output ->
-                if (output is com.android.build.api.variant.impl.VariantOutputImpl) {
-                    output.outputFileName.set("Navbot_EN01_V${android.defaultConfig.versionName}.apk")
-                }
-            }
-        }
-    }
-
     buildTypes {
         release {
             isMinifyEnabled = false
@@ -49,8 +36,6 @@ android {
         targetCompatibility = JavaVersion.VERSION_1_8
     }
     
-    // Modern Kotlin compiler configuration (Replaces kotlinOptions)
-    @Suppress("UnstableApiUsage")
     kotlin {
         compilerOptions {
             jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_1_8)
