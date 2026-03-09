@@ -3,7 +3,6 @@
 package com.hyun.robot.ui
 
 import android.annotation.SuppressLint
-import android.app.Activity
 import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothManager
@@ -11,13 +10,9 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
-import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
-import android.util.Log
 import android.widget.Toast
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -35,6 +30,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.IntentCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.ficat.easyble.BleDevice
 import com.ficat.easyble.gatt.callback.BleConnectCallback
@@ -44,7 +40,6 @@ import com.hyun.robot.MyApplication.Companion.bleManager
 import com.hyun.robot.R
 import com.hyun.robot.utils.BaseBlueManager
 import com.hyun.robot.utils.BleManagerDevice
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -57,7 +52,6 @@ fun AddDeviceScreen(activity: AddDeviceActivity) {
     val deviceViewModel: DeviceViewModel = viewModel()
     val disconnectEvent by deviceViewModel.disconnectEvent.collectAsState()
     var isScanning by remember { mutableStateOf(false) }
-    var hasPermissions by remember { mutableStateOf(MyApplication.hasPermissions) }
     var isAddDeviceScreenVisible by remember { mutableStateOf(false) }
     var isConnecting by remember { mutableStateOf(false) }
     var isFirst by remember { mutableStateOf(true) }
@@ -81,7 +75,6 @@ fun AddDeviceScreen(activity: AddDeviceActivity) {
         }
     }
 
-    // Move Bluetooth check to LaunchedEffect
     LaunchedEffect(Unit) {
         val bluetoothManager = activity.getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager
         val bluetoothAdapter = bluetoothManager.adapter
@@ -99,13 +92,8 @@ fun AddDeviceScreen(activity: AddDeviceActivity) {
             withContext(Dispatchers.IO) {
                 MyApplication.bluetoothService?.getDeviceInfoByCallBack(object :
                     MyApplication.BleInfoCallback {
-                    override fun onError(device: BleDevice?) {
-                        onResponse()
-                    }
-
-                    override fun onSuccess() {
-                        onResponse()
-                    }
+                    override fun onError(device: BleDevice?) { onResponse() }
+                    override fun onSuccess() { onResponse() }
                 })
             }
         }
@@ -118,7 +106,7 @@ fun AddDeviceScreen(activity: AddDeviceActivity) {
                 bleManager.startDiscovery(object : BleScanCallback {
                     override fun onLeScan(bleDevice: BleDevice?, rssi: Int, scanRecord: ByteArray?) {
                         val deviceFilterName = activity.getStringResource(activity, R.string.deice_filter_name)
-                        if (bleDevice != null && bleDevice.name != null && bleDevice.name.contains(deviceFilterName)) {
+                        if (bleDevice != null && !bleDevice.name.isNullOrEmpty() && bleDevice.name.contains(deviceFilterName)) {
                             val bmDevice = BleManagerDevice.BluetoothManagerDevice().apply {
                                 name = bleDevice.name
                                 address = bleDevice.bluetoothDevice.address
@@ -188,8 +176,7 @@ fun AddDeviceScreen(activity: AddDeviceActivity) {
         device?.let {
             if (it.bondState == BluetoothDevice.BOND_NONE) {
                 try {
-                    val method = it.javaClass.getMethod("createBond")
-                    method.invoke(it)
+                    it.createBond()
                 } catch (e: Exception) {
                     e.printStackTrace()
                 }
@@ -202,7 +189,7 @@ fun AddDeviceScreen(activity: AddDeviceActivity) {
         object : BroadcastReceiver() {
             override fun onReceive(context: Context?, intent: Intent?) {
                 if (intent?.action == BluetoothDevice.ACTION_BOND_STATE_CHANGED) {
-                    val device = intent.getParcelableExtra<BluetoothDevice>(BluetoothDevice.EXTRA_DEVICE)
+                    val device = IntentCompat.getParcelableExtra(intent, BluetoothDevice.EXTRA_DEVICE, BluetoothDevice::class.java)
                     val bondState = intent.getIntExtra(BluetoothDevice.EXTRA_BOND_STATE, BluetoothDevice.ERROR)
 
                     when (bondState) {
@@ -249,7 +236,6 @@ fun AddDeviceScreen(activity: AddDeviceActivity) {
         }
     }
 
-    // Move permission check and initial scan to LaunchedEffect
     LaunchedEffect(MyApplication.hasPermissions) {
         if (!MyApplication.hasPermissions) {
             activity.checkPermission()

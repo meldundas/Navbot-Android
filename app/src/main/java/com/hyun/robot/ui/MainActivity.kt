@@ -52,6 +52,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -64,8 +65,10 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.imageResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -79,6 +82,7 @@ import androidx.core.app.ActivityCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.hyun.robot.MyApplication
 import com.hyun.robot.R
 import com.hyun.robot.ui.theme.RobotTheme
@@ -278,6 +282,23 @@ private fun GridItem(
         else -> "Unknown"
     }
 
+    val deviceViewModel: DeviceViewModel = viewModel()
+    val infoEvent by deviceViewModel.infoEvent.collectAsState()
+    
+    val batteryLevel = remember(infoEvent, device.address) {
+        val currentInfo = MyApplication.deviceInfo
+        if (currentInfo != null && currentInfo.mac == device.address) {
+            currentInfo.battery_level.toInt()
+        } else {
+            0
+        }
+    }
+    
+    val isCharging = remember(infoEvent, device.address) {
+        val currentInfo = MyApplication.deviceInfo
+        currentInfo != null && currentInfo.mac == device.address && currentInfo.charge
+    }
+
     Box(
         modifier = modifier
             .clip(RoundedCornerShape(16.dp))
@@ -305,7 +326,8 @@ private fun GridItem(
                 contentAlignment = Alignment.TopStart
             ) {
                 BatteryIndicator(
-                    level = 10,
+                    level = batteryLevel,
+                    charge = isCharging,
                     modifier = Modifier
                         .size(30.dp)
                         .offset(x = 10.dp, y = 4.dp)
@@ -324,41 +346,6 @@ private fun GridItem(
             if (isShowDetail) {
                 ShowDetail(device)
             }
-        }
-    }
-}
-
-
-@Composable
-fun BatteryIndicator(
-    level: Int,
-    modifier: Modifier = Modifier
-) {
-    Box(modifier = modifier) {
-        val canvasColor = when {
-            level < 20 -> Color.Red
-            level < 50 -> Color.Yellow
-            else -> Color.Green
-        }
-        Image(
-            painter = painterResource(R.drawable.ic_battery),
-            contentDescription = "",
-            modifier = Modifier.fillMaxSize(),
-            colorFilter = ColorFilter.tint(canvasColor)
-        )
-
-        Canvas(
-            modifier = Modifier
-                .matchParentSize()
-                .alpha(0.4f)
-                .padding(start = 2.dp, end = 2.dp, top = 10.dp, bottom = 10.dp)
-        ) {
-            val fillWidth = size.width * (level / 100f) * 0.8f
-            drawRect(
-                color = canvasColor,
-                size = Size(fillWidth, size.height * 0.7f),
-                topLeft = Offset(size.width * 0.05f, size.height * 0.15f)
-            )
         }
     }
 }

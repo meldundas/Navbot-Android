@@ -297,7 +297,7 @@ open class BaseActivity : ComponentActivity(){
         var wifiList by remember { mutableStateOf<List<ScanResult>>(emptyList()) }
         var isLoading by remember { mutableStateOf(false) }
         var showWifiDisabledWarning by remember { mutableStateOf(false) }
-        val wifiManager = remember { context.getSystemService(WIFI_SERVICE) as WifiManager }
+        val wifiManager = remember { context.getSystemService(Context.WIFI_SERVICE) as WifiManager }
         var showPasswordAlert by remember { mutableStateOf(true) }
         var wifiPassword by remember { mutableStateOf("") }
         val wifiSsid by remember { mutableStateOf("") }
@@ -568,12 +568,12 @@ open class BaseActivity : ComponentActivity(){
     }
 
     private fun getConnectedWifiBssid(context: Context): String? {
-        val wifiManager = context.getSystemService(WIFI_SERVICE) as WifiManager
+        val wifiManager = context.getSystemService(Context.WIFI_SERVICE) as WifiManager
         return wifiManager.connectionInfo?.bssid?.takeIf { it != "02:00:00:00:00:00" }
     }
 
     fun getConnectedWifiSsid(context: Context): String? {
-        val wifiManager = context.getSystemService(WIFI_SERVICE) as WifiManager
+        val wifiManager = context.getSystemService(Context.WIFI_SERVICE) as WifiManager
         val rawSsid = wifiManager.connectionInfo?.ssid ?: ""
         return rawSsid.removeSurrounding("\"")
     }
@@ -632,6 +632,7 @@ open class BaseActivity : ComponentActivity(){
                 Spacer(modifier = Modifier.width(16.dp))
 
                 Column(modifier = Modifier.weight(1f)) {
+                    @Suppress("DEPRECATION")
                     Text(
                         text = result.SSID ?: "Hide Wifi",
                         style = MaterialTheme.typography.bodyLarge,
@@ -669,6 +670,7 @@ fun BatteryIndicator(
         val canvasColor = when {
             level == 0 -> Color(0xffcdcdcd)
             level < 20 -> Color(0x80FF3B30)
+            level < 50 -> Color(0x80FFCC00)
             else -> Color(0x8034C759)
         }
 
